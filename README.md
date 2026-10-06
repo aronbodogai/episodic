@@ -113,6 +113,8 @@ That builds into `site/dist` and serves it on http://localhost:8790 with the pro
 
 Before the first deploy, fill in `owner` and `contactEmail` in `site/site.config.mjs`. They're shown in the privacy policy, the support page and the footer, and `npm run deploy` refuses to publish without them. Add `appStoreUrl` once the app is live, and the "Coming soon" labels turn into a download button.
 
+The contact address, `episodic@aroncreates.com`, only receives mail through a Cloudflare Email Routing rule: in the Cloudflare dashboard, open aroncreates.com → Email → Email Routing → Routing rules. The domain has no catch-all, so any other new address bounces until it gets a rule too.
+
 ```bash
 npm run deploy
 ```
