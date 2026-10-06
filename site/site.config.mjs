@@ -5,7 +5,7 @@ export default {
   /** The person or business responsible for the app, named in the privacy policy and the footer. */
   owner: '',
   /** Where people reach you for support and privacy requests. It's published on the site. */
-  contactEmail: '',
+  contactEmail: 'episodic@aroncreates.com',
   /** The App Store page once the app is live. Until then the site says "Coming soon". */
   appStoreUrl: '',
 };

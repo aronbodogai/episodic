@@ -120,7 +120,7 @@ npm run deploy
 That creates the `episodic-site` Worker and attaches `episodic.aroncreates.com` to it. aroncreates.com is in the same Cloudflare account, so Cloudflare adds the DNS record and certificate itself.
 
 - The privacy policy describes what the app does today. Change it, and its date, whenever data handling changes: cloud sync, analytics, or an email provider (add the SMTP provider to its table when you set one up).
-- It says sign-in security logs are kept for up to 7 days. Make that true by turning on "Disable writing auth audit logs to project database" in Supabase under Authentication → Audit Logs. Otherwise Supabase also keeps those records, with IP addresses, in the database indefinitely, even after an account is deleted. The CLI config has no setting for this.
+- It says sign-in security logs are kept for up to 7 days. Make that true by turning off "Write audit logs to the database" in Supabase under Authentication → Audit Logs. Otherwise Supabase also keeps those records, with IP addresses, in the database indefinitely, even after an account is deleted. The CLI config has no setting for this.
 - The app links to the privacy policy and support page from About & credits, through `EXPO_PUBLIC_PRIVACY_URL` and `EXPO_PUBLIC_SUPPORT_URL`.
 
 ## Accounts (optional, Supabase)
