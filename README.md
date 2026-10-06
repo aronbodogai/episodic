@@ -141,6 +141,7 @@ That exports the web build into `dist/` (`npm run build:web` in the repo root) a
 npm run deploy:app
 ```
 
+- Windows 768 px and wider get a desktop layout: the tabs move into a sidebar (`src/components/app-tabs.web.tsx`), and pages stay centered at up to 800 px, which also suits iPad. SF Symbols only exist on Apple platforms, so the web draws its icons with Ionicons (`src/components/icon.web.tsx`).
 - The build bakes in the `EXPO_PUBLIC_` values from `.env`. Anyone can read them in the page source, including the TMDB token.
 - SQLite runs in the browser and needs SharedArrayBuffer, which needs the two Cross-Origin headers in `public/_headers`. The Content-Security-Policy there allows TMDB and the Supabase project: update it if either changes, and add the Worker's address once `EXPO_PUBLIC_API_URL` is set.
 - Sign-in comes back to `https://app.episodic.aroncreates.com/auth/callback`, which is one of Supabase's redirect URLs.

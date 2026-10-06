@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 
-import { formatTime, thisDevice } from '@/components/format';
+import { formatTime, onThisDevice } from '@/components/format';
 import { providerLabel } from '@/components/sign-in-options';
 import { Group, Row, Screen, Section } from '@/components/ui';
 import { accountsConfigured } from '@/services/auth';
@@ -25,12 +25,12 @@ export default function SettingsScreen() {
           ) : accountsConfigured() ? (
             <Row
               title="Sign in or create an account"
-              subtitle={`Optional. Your library stays on ${thisDevice}.`}
+              subtitle={`Optional. Your library stays ${onThisDevice}.`}
               onPress={() => router.push('/auth')}
               chevron
             />
           ) : (
-            <Row title="Guest" subtitle={`Your library is on ${thisDevice}.`} />
+            <Row title="Guest" subtitle={`Your library is ${onThisDevice}.`} />
           )}
           {PLUS_ENABLED ? <Row title="Plan" value="Free" onPress={() => router.push('/plans')} chevron /> : null}
         </Group>

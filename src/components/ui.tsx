@@ -1,5 +1,4 @@
 import { Image } from 'expo-image';
-import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { Children, isValidElement, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator,
@@ -18,9 +17,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Fonts, Spacing, type ThemeColor } from '@/constants/theme';
+import { Icon } from '@/components/icon';
+import { Fonts, MaxContentWidth, Spacing, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { posterUrl } from '@/tmdb/images';
+
+export { Icon };
 
 type Variant = 'largeTitle' | 'title' | 'headline' | 'body' | 'subhead' | 'footnote' | 'caption' | 'mono';
 
@@ -53,18 +55,6 @@ export function Txt({
     <Text numberOfLines={numberOfLines} style={[TYPE[variant], { color: theme[color] }, style]}>
       {children}
     </Text>
-  );
-}
-
-export function Icon({ name, size = 18, color = 'text' }: { name: SFSymbol; size?: number; color?: ThemeColor }) {
-  const theme = useTheme();
-  return (
-    <SymbolView
-      name={name}
-      size={size}
-      tintColor={theme[color]}
-      fallback={<View style={{ width: size, height: size, borderRadius: 4, borderWidth: 1.5, borderColor: theme[color] }} />}
-    />
   );
 }
 
@@ -488,7 +478,8 @@ export function Notice({ text, tone = 'neutral' }: { text: string; tone?: 'neutr
 }
 
 const styles = StyleSheet.create({
-  screen: { paddingHorizontal: Spacing.three, gap: Spacing.four },
+  // On wide windows (iPad, a desktop browser) the content stays a readable width, centered.
+  screen: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', paddingHorizontal: Spacing.three, gap: Spacing.four },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   section: { gap: Spacing.two },
   sectionTitle: { paddingHorizontal: Spacing.one },

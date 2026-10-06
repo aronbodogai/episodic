@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { confirmAction } from '@/components/confirm';
-import { thisDevice } from '@/components/format';
+import { onThisDevice } from '@/components/format';
 import { goBack } from '@/components/nav';
 import { providerLabel } from '@/components/sign-in-options';
 import { Button, Group, Notice, Row, Screen, Section } from '@/components/ui';
@@ -26,7 +26,7 @@ export default function AccountScreen() {
   const email = account.email;
 
   async function onSignOut() {
-    if (!(await confirmAction('Sign out?', `Your library stays on ${thisDevice}.`, 'Sign out'))) return;
+    if (!(await confirmAction('Sign out?', `Your library stays ${onThisDevice}.`, 'Sign out'))) return;
     setBusy(true);
     await signOut().catch(() => {});
     setAccount(null);
@@ -36,7 +36,7 @@ export default function AccountScreen() {
   async function onDelete() {
     const confirmed = await confirmAction(
       'Delete your account?',
-      `This can't be undone. Your library stays on ${thisDevice}. Export a backup first if you want a copy elsewhere.`,
+      `This can't be undone. Your library stays ${onThisDevice}. Export a backup first if you want a copy elsewhere.`,
       'Delete account',
       true,
     );
@@ -75,7 +75,7 @@ export default function AccountScreen() {
         </Section>
       ) : null}
 
-      <Section footer={`Your library stays on ${thisDevice} when you sign out.`}>
+      <Section footer={`Your library stays ${onThisDevice} when you sign out.`}>
         <Group>
           <Row title="Sign out" onPress={onSignOut} disabled={busy} />
         </Group>

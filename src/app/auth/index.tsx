@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { thisDevice } from '@/components/format';
+import { onThisDevice } from '@/components/format';
 import { SignInOptions } from '@/components/sign-in-options';
 import { Notice, Screen, Txt } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -23,7 +23,7 @@ export default function SignInScreen() {
     <Screen>
       <View style={{ gap: Spacing.one }}>
         <Txt variant="title">Sign in or create an account</Txt>
-        <Txt color="textSecondary">Free. Your library stays on {thisDevice}; the account only keeps your email address.</Txt>
+        <Txt color="textSecondary">Free. Your library stays {onThisDevice}; the account only keeps your email address.</Txt>
       </View>
       <SignInOptions onSignedIn={finish} onEmail={() => router.push('/auth/email')} />
     </Screen>
