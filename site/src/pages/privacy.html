@@ -61,7 +61,8 @@ description: What data Episodic and this website handle, where it goes, how long
     <p>In the app, go to Settings, tap your account, then tap Delete account. The account and everything stored with it are deleted right away, and security logs expire within 7 days. Your library stays on your device, because it was never uploaded. You can also email us to delete your account.</p>
 
     <h3 id="reminders">Reminders</h3>
-    <p>Reminders are scheduled on your device. We don't run a notification server, and we don't learn what you're reminded about.</p>
+    <p>In the iPhone and iPad app, reminders are scheduled on your device, and nothing about them leaves it.</p>
+    <p>A browser can't show a notification at a set time while the page is closed, so if you allow notifications in the web version, its reminders go through our push server. Your browser encrypts each reminder before uploading it, so the server can't read it. The server stores your browser's push address, which comes from your browser's push service (Google, Mozilla, Apple or Microsoft), when each reminder is due, and the encrypted reminders. At that time it hands the reminder to the push service, which delivers it to your browser and can't read it either. Each reminder is deleted once it's delivered, or 12 hours after it was due. Your push address is deleted when no reminders are left, for example when you turn them off, or when the push service tells us the browser has stopped accepting them.</p>
 
     <h3 id="nearby">Nearby sync</h3>
     <p>Nearby sync sends your library directly between your devices over Bluetooth or Wi-Fi, encrypted with Apple's Multipeer Connectivity. It doesn't go through the internet or our servers. While the Nearby sync screen is open, your device's name is visible to other devices nearby that have Episodic's Nearby sync screen open.</p>
@@ -76,7 +77,7 @@ description: What data Episodic and this website handle, where it goes, how long
     <p>This website is hosted by Cloudflare. It uses no cookies, analytics or third-party content. Cloudflare processes your IP address to deliver pages and protect the site from attacks.</p>
 
     <h3 id="web">The web version</h3>
-    <p>The web version is also hosted by Cloudflare, which processes your IP address to deliver it. Apart from reminders and nearby sync, which it doesn't have, it works like the app: it gets show and movie information directly from TMDB, and accounts work the same way. It uses no cookies, ads or analytics.</p>
+    <p>The web version is also hosted by Cloudflare, which processes your IP address to deliver it. Apart from nearby sync, which it doesn't have, it works like the app: it gets show and movie information directly from TMDB, and accounts work the same way. Its reminders work as described under <a href="#reminders">Reminders</a>. It uses no cookies, ads or analytics.</p>
 
     <h2 id="processors">Who processes data for us</h2>
     <div class="table-wrap">
@@ -86,12 +87,12 @@ description: What data Episodic and this website handle, where it goes, how long
         </thead>
         <tbody>
           <tr><th scope="row">Supabase</th><td>Accounts and account emails</td><td>Frankfurt, Germany</td></tr>
-          <tr><th scope="row">Cloudflare</th><td>The app's server, feedback screenshots, this website and the web version</td><td>Worldwide network</td></tr>
+          <tr><th scope="row">Cloudflare</th><td>The app's server, feedback screenshots, this website, the web version and its reminders</td><td>Worldwide network</td></tr>
           <tr><th scope="row">GitHub</th><td>Storing feedback reports</td><td>United States</td></tr>
         </tbody>
       </table>
     </div>
-    <p>TMDB, and Google or Apple if you sign in with them, receive data directly from you and handle it under their own privacy policies. We don't sell your data or share it for advertising.</p>
+    <p>TMDB, and Google or Apple if you sign in with them, receive data directly from you and handle it under their own privacy policies. If you use reminders in the web version, your browser's push service delivers them, encrypted. We don't sell your data or share it for advertising.</p>
 
     <h2 id="transfers">International transfers</h2>
     <p>Supabase, Cloudflare and GitHub are US companies and may process data outside your country. Where a provider is certified under the EU-U.S. Data Privacy Framework, we rely on that certification. Otherwise, the transfer is covered by the European Commission's standard contractual clauses.</p>
@@ -108,6 +109,7 @@ description: What data Episodic and this website handle, where it goes, how long
       <li>Your library and settings: on your device until you delete them or the app, or in your browser until you clear its data for the web version.</li>
       <li>Your account: until you delete it.</li>
       <li>Feedback reports: while they're useful for fixing and improving Episodic, or until you ask us to delete them.</li>
+      <li>Web reminders: until they're delivered, or 12 hours after they were due.</li>
       <li>Technical and security logs: up to 7 days.</li>
     </ul>
 
