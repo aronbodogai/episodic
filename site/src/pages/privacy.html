@@ -1,0 +1,120 @@
+<!--
+title: Privacy policy · Episodic
+description: What data Episodic and this website handle, where it goes, how long it's kept and what you can do about it.
+-->
+<div class="page">
+  <article class="wrap prose">
+    <h1>Privacy policy</h1>
+    <p class="updated">Last updated: 6 October 2026</p>
+    <p class="intro">Episodic is an app for iPhone and iPad that keeps track of the shows and movies you watch. This policy explains what data the app and this website handle, where it goes and what you can do about it.</p>
+
+    <section class="summary" aria-labelledby="short">
+      <h2 id="short">The short version</h2>
+      <ul>
+        <li>Your library (the shows and movies you track, the episodes you've watched and your ratings) is stored on your devices. We don't have a copy.</li>
+        <li>Episodic has no ads and no analytics, doesn't track you across apps or websites, and we never sell data.</li>
+        <li>Every feature works without an account.</li>
+        <li>Show and movie information comes straight from TMDB, so your device contacts TMDB directly.</li>
+      </ul>
+    </section>
+
+    <h2 id="who">Who's responsible</h2>
+    <p>Episodic is made by {{owner}} ("we", "us"), who is responsible for your data. You can reach us at {{email}}.</p>
+
+    <h2 id="device">Data that stays on your device</h2>
+    <p>The app keeps these on your iPhone or iPad, and we can't see them:</p>
+    <ul>
+      <li>your library: tracked shows and movies, watched episodes, your watchlist and ratings</li>
+      <li>settings such as your region and reminder time</li>
+      <li>the reports you've sent us, so you can check their status</li>
+      <li>the names of devices you've synced with</li>
+      <li>if you're signed in, your account's email address and how you signed in</li>
+    </ul>
+    <p>They're deleted when you delete the app. If you back up your device to iCloud or a computer, the backup includes them.</p>
+
+    <h2 id="leaves">Data that leaves your device</h2>
+
+    <h3 id="tmdb">Show and movie information</h3>
+    <p>Search results, show and movie details, release dates, posters and where-to-watch information come from The Movie Database (TMDB). The app requests them directly from TMDB, so TMDB receives your IP address, your device's language, what you search for and which titles the app loads. When you import a file, the app looks up the titles in it on TMDB in the same way. These requests don't pass through us, and TMDB handles them under <a href="https://www.themoviedb.org/privacy-policy">its own privacy policy</a>.</p>
+    <p>Where-to-watch information is provided to TMDB by JustWatch. Your device only contacts JustWatch if you open one of its links.</p>
+
+    <h3 id="config">App configuration</h3>
+    <p>When it starts, the app asks our server for its current settings, such as the key it uses for TMDB. The server runs on Cloudflare, which receives your IP address to deliver the request. The server's technical logs can include your IP address and approximate location, such as your country, and are kept for up to 7 days to fix problems and prevent abuse.</p>
+
+    <h3 id="feedback">Feedback you send</h3>
+    <p>When you report a bug or suggest a feature in the app, we receive what's on the form: your message and, if you add them, a screenshot, an email address for a reply, and diagnostics (app version, iOS version, device model and your region setting). If you're signed in, the email field starts with your account's address, and you can change or clear it. Your library is never included.</p>
+    <p>Reports are stored as issues in a private GitHub repository that only we can access, and screenshots are stored with Cloudflare. To limit abuse, our server counts reports per IP address for one minute. We use reports to fix problems, improve Episodic and reply to you. We keep a report while it's useful for that, and if you ask, we delete it, screenshot included.</p>
+
+    <h3 id="accounts">Accounts (optional)</h3>
+    <p>You don't need an account to use Episodic. When the welcome or sign-in screen is open, the app asks our account provider, Supabase, which sign-in options are available, so Supabase receives your IP address.</p>
+    <p>If you create an account, it's stored with Supabase in Frankfurt, Germany. Depending on how you sign in, it holds:</p>
+    <ul>
+      <li><strong>Email and password:</strong> your email address and your password, stored in a hashed form that we can't read.</li>
+      <li><strong>Google:</strong> your email address, name and profile picture link, which Google shares when you sign in. Episodic doesn't use your name or picture.</li>
+      <li><strong>Apple:</strong> your email address, or a relay address if you choose Hide My Email.</li>
+    </ul>
+    <p>For every account, Supabase also records when it was created and last signed in, and the IP address and device type of your sign-ins. Sign-in records are removed when you sign out or delete the account. Security logs are kept for up to 7 days.</p>
+    <p>We use this to run your account, to send account emails such as address confirmations and password resets (sent through Supabase), and to keep accounts secure. Your library isn't uploaded to your account. If we add cloud sync, we'll update this policy before it's available.</p>
+
+    <h3 id="delete">Deleting your account</h3>
+    <p>In the app, go to Settings, tap your account, then tap Delete account. The account and everything stored with it are deleted right away, and security logs expire within 7 days. Your library stays on your device, because it was never uploaded. You can also email us to delete your account.</p>
+
+    <h3 id="reminders">Reminders</h3>
+    <p>Reminders are scheduled on your device. We don't run a notification server, and we don't learn what you're reminded about.</p>
+
+    <h3 id="nearby">Nearby sync</h3>
+    <p>Nearby sync sends your library directly between your devices over Bluetooth or Wi-Fi, encrypted with Apple's Multipeer Connectivity. It doesn't go through the internet or our servers. While the Nearby sync screen is open, your device's name is visible to other devices nearby that have Episodic's Nearby sync screen open.</p>
+
+    <h3 id="files">Export and import</h3>
+    <p>Exported files are created on your device, and you choose where they go. We don't receive them.</p>
+
+    <h3 id="apple">Data from Apple</h3>
+    <p>Apple provides App Store downloads. If you've chosen to share analytics with app developers in your device's settings, Apple shares usage statistics and crash reports with us that don't identify you.</p>
+
+    <h3 id="website">This website</h3>
+    <p>This website is hosted by Cloudflare. It uses no cookies, analytics or third-party content. Cloudflare processes your IP address to deliver pages and protect the site from attacks.</p>
+
+    <h2 id="processors">Who processes data for us</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">Service</th><th scope="col">What for</th><th scope="col">Where</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Supabase</th><td>Accounts and account emails</td><td>Frankfurt, Germany</td></tr>
+          <tr><th scope="row">Cloudflare</th><td>The app's server, feedback screenshots and this website</td><td>Worldwide network</td></tr>
+          <tr><th scope="row">GitHub</th><td>Storing feedback reports</td><td>United States</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>TMDB, and Google or Apple if you sign in with them, receive data directly from you and handle it under their own privacy policies. We don't sell your data or share it for advertising.</p>
+
+    <h2 id="transfers">International transfers</h2>
+    <p>Supabase, Cloudflare and GitHub are US companies and may process data outside your country. Where a provider is certified under the EU-U.S. Data Privacy Framework, we rely on that certification. Otherwise, the transfer is covered by the European Commission's standard contractual clauses.</p>
+
+    <h2 id="legal">Legal bases</h2>
+    <p>If you're in the European Economic Area, the UK or Switzerland, we process your data:</p>
+    <ul>
+      <li>to provide the app and the features you use, including your account, because it's necessary for our agreement with you (GDPR Article 6(1)(b))</li>
+      <li>to handle your feedback and reply to you, and to keep our services secure and prevent abuse, based on our legitimate interests (GDPR Article 6(1)(f))</li>
+    </ul>
+
+    <h2 id="retention">How long we keep data</h2>
+    <ul>
+      <li>Your library and settings: on your device until you delete them or the app.</li>
+      <li>Your account: until you delete it.</li>
+      <li>Feedback reports: while they're useful for fixing and improving Episodic, or until you ask us to delete them.</li>
+      <li>Technical and security logs: up to 7 days.</li>
+    </ul>
+
+    <h2 id="rights">Your rights</h2>
+    <p>You can ask us for a copy of your data, and ask us to correct it, delete it or send it to you in a portable format. You can also object to or ask us to restrict how we use it. Email {{email}}. In the app, Settings → Export data gives you your whole library at any time.</p>
+    <p>If you're in the European Economic Area, the UK or Switzerland, you can also complain to your data protection authority.</p>
+
+    <h2 id="children">Children</h2>
+    <p>Episodic isn't directed at children under 13, and we don't knowingly collect their personal data. If you think a child has given us personal data, contact us and we'll delete it.</p>
+
+    <h2 id="changes">Changes</h2>
+    <p>If we change this policy, we'll update this page and the date at the top. For significant changes, such as adding cloud sync, we'll also tell you in the app before they take effect.</p>
+  </article>
+</div>

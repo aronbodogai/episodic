@@ -1,0 +1,140 @@
+import { getLocales } from 'expo-localization';
+
+import { getTmdbConfig, tmdbTokenRejected } from '@/services/config';
+
+import type {
+  TmdbFindResult,
+  TmdbMovieDetails,
+  TmdbPaged,
+  TmdbSearchResult,
+  TmdbTvDetails,
+} from './types';
+
+/**
+ * TMDB is called straight from the device. Images load from TMDB's CDN (see images.ts),
+ * never through our own servers.
+ */
+
+export class TmdbError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+type Params = Record<string, string | number | boolean | undefined>;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function language(): string {
+  return getLocales()[0]?.languageTag ?? 'en-US';
+}
+
+function query(params: Params): string {
+  return Object.entries(params)
+    .filter(([, v]) => v !== undefined && v !== '')
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+    .join('&');
+}
+
+async function request<T>(path: string, params: Params = {}): Promise<T> {
+  const config = getTmdbConfig();
+  let token = config.token;
+  if (!token) {
+    throw new TmdbError('No TMDB token configured. Add EXPO_PUBLIC_TMDB_READ_TOKEN to .env.local.', 0);
+  }
+  const url = `${config.baseUrl}${path}?${query({ language: language(), ...params })}`;
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let res: Response;
+    try {
+      res = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
+    } catch {
+      throw new TmdbError("Can't reach TMDB. Check your connection and try again.", 0);
+    }
+    if (res.status === 429) {
+      const retryAfter = Number(res.headers.get('retry-after'));
+      await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 1000 * (attempt + 1));
+      continue;
+    }
+    if (res.status === 401) {
+      const fallback = tmdbTokenRejected(token);
+      if (fallback) {
+        token = fallback;
+        continue;
+      }
+      throw new TmdbError('TMDB rejected the token. It may have been rotated.', 401);
+    }
+    if (res.status === 404) throw new TmdbError('TMDB has no entry for this title.', 404);
+    if (!res.ok) throw new TmdbError(`TMDB returned an error (${res.status}). Try again later.`, res.status);
+    return (await res.json()) as T;
+  }
+  throw new TmdbError('TMDB is busy right now. Try again in a moment.', 429);
+}
+
+/** TMDB allows 20 appended sub-requests per call. */
+const MAX_APPEND = 20;
+
+export const tmdb = {
+  searchMulti(q: string, page = 1) {
+    return request<TmdbPaged<TmdbSearchResult>>('/search/multi', { query: q, page, include_adult: false });
+  },
+
+  searchMovie(q: string, year?: number | null) {
+    return request<TmdbPaged<TmdbSearchResult>>('/search/movie', { query: q, year: year ?? undefined, include_adult: false });
+  },
+
+  searchTv(q: string, year?: number | null) {
+    return request<TmdbPaged<TmdbSearchResult>>('/search/tv', {
+      query: q,
+      first_air_date_year: year ?? undefined,
+      include_adult: false,
+    });
+  },
+
+  trendingTv() {
+    return request<TmdbPaged<TmdbSearchResult>>('/trending/tv/week');
+  },
+
+  tvDetails(id: number, extra: string[] = []) {
+    return request<TmdbTvDetails>(`/tv/${id}`, {
+      append_to_response: ['external_ids', 'watch/providers', ...extra].slice(0, MAX_APPEND).join(','),
+    });
+  },
+
+  /** Show details plus every listed season, batched to stay under the append limit. */
+  async tvWithSeasons(id: number, seasonNumbers: readonly number[]) {
+    const batches: number[][] = [];
+    for (let i = 0; i < seasonNumbers.length; i += MAX_APPEND) batches.push(seasonNumbers.slice(i, i + MAX_APPEND));
+    const responses = await Promise.all(
+      batches.map((batch) =>
+        request<TmdbTvDetails>(`/tv/${id}`, { append_to_response: batch.map((n) => `season/${n}`).join(',') }),
+      ),
+    );
+    return responses.flatMap((r, i) => batches[i].map((n) => r[`season/${n}`]).filter((s) => s !== undefined));
+  },
+
+  movieDetails(id: number) {
+    return request<TmdbMovieDetails>(`/movie/${id}`, { append_to_response: 'release_dates,watch/providers' });
+  },
+
+  findByImdb(imdbId: string) {
+    return request<TmdbFindResult>(`/find/${imdbId}`, { external_source: 'imdb_id' });
+  },
+};
+
+/** Runs `task` over `items` with limited concurrency, keeping well under TMDB's rate limit. */
+export async function mapLimit<T, R>(items: readonly T[], limit: number, task: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await task(items[i]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}

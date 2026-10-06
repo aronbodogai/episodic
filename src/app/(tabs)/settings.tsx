@@ -1,0 +1,72 @@
+import { router } from 'expo-router';
+
+import { formatTime, thisDevice } from '@/components/format';
+import { providerLabel } from '@/components/sign-in-options';
+import { Group, Row, Screen, Section } from '@/components/ui';
+import { accountsConfigured } from '@/services/auth';
+import { regionName } from '@/services/settings';
+import { useAppState } from '@/state/app-state';
+
+export default function SettingsScreen() {
+  const { settings, account } = useAppState();
+
+  return (
+    <Screen title="Settings">
+      <Section>
+        <Group>
+          {account ? (
+            <Row
+              title={account.email ?? 'Your account'}
+              subtitle={`Free account · ${providerLabel(account.provider)}`}
+              onPress={() => router.push('/account')}
+              chevron
+            />
+          ) : accountsConfigured() ? (
+            <Row
+              title="Sign in or create an account"
+              subtitle={`Optional. Your library stays on ${thisDevice}.`}
+              onPress={() => router.push('/auth')}
+              chevron
+            />
+          ) : (
+            <Row title="Guest" subtitle={`Your library is on ${thisDevice}.`} />
+          )}
+          <Row title="Plan" value="Free" onPress={() => router.push('/plans')} chevron />
+        </Group>
+      </Section>
+
+      <Section>
+        <Group>
+          <Row title="Sync" value="Nearby" onPress={() => router.push('/sync')} chevron />
+        </Group>
+      </Section>
+
+      <Section>
+        <Group>
+          <Row
+            title="Notifications"
+            value={`${formatTime(settings.digestHour, settings.digestMinute)} digest`}
+            onPress={() => router.push('/notifications')}
+            chevron
+          />
+          <Row title="Region" value={regionName(settings.region)} onPress={() => router.push('/region')} chevron />
+        </Group>
+      </Section>
+
+      <Section>
+        <Group>
+          <Row title="Import data" onPress={() => router.push('/import')} chevron />
+          <Row title="Export data" onPress={() => router.push('/export')} chevron />
+        </Group>
+      </Section>
+
+      <Section>
+        <Group>
+          <Row title="Send feedback" onPress={() => router.push('/feedback')} chevron />
+          <Row title="Your reports" onPress={() => router.push('/feedback/reports')} chevron />
+          <Row title="About & credits" onPress={() => router.push('/about')} chevron />
+        </Group>
+      </Section>
+    </Screen>
+  );
+}

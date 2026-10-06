@@ -1,0 +1,49 @@
+<!--
+title: Continue in Episodic
+description: Finish signing in to Episodic.
+robots: noindex
+sitemap: no
+-->
+<div class="wrap status">
+  <div class="status-card">
+    <section data-result="done">
+      <div class="status-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/></svg></div>
+      <h1>Continue in Episodic</h1>
+      <p><strong>Confirming your email address?</strong> You're done. Open Episodic and sign in with your email and password.</p>
+      <p><strong>Resetting your password?</strong> Open the reset email on the iPhone or iPad where you asked for it. If you already opened it here, ask for a new one in the app.</p>
+    </section>
+
+    <section data-result="recovery" hidden>
+      <div class="status-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg></div>
+      <h1>Reset your password in the app</h1>
+      <p>Password resets finish in Episodic. Ask for a new reset email in the app, then open it on the same iPhone or iPad.</p>
+    </section>
+
+    <section data-result="expired" hidden>
+      <div class="status-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+      <h1>This link has expired</h1>
+      <p>Links in Episodic emails work once and expire after an hour. Ask for a new one in the app.</p>
+    </section>
+
+    <section data-result="cancelled" hidden>
+      <div class="status-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg></div>
+      <h1>Sign-in was cancelled</h1>
+      <p>Nothing was changed. You can try again in Episodic.</p>
+    </section>
+
+    <section data-result="failed" hidden>
+      <div class="status-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg></div>
+      <h1>That didn't work</h1>
+      <p>The link couldn't be used. Try again in Episodic, or <a href="/support">contact support</a> if it keeps happening.</p>
+    </section>
+
+    <section data-result="none" hidden>
+      <div class="status-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg></div>
+      <h1>Nothing to finish here</h1>
+      <p>This page completes sign-in links from Episodic emails.</p>
+    </section>
+
+    <a class="button button-quiet" href="/">Go to the home page</a>
+  </div>
+</div>
+<script type="module" src="/js/callback.js"></script>

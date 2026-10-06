@@ -1,0 +1,75 @@
+import {
+  DarkTheme,
+  DefaultTheme,
+  ErrorBoundary as RouterErrorBoundary,
+  Stack,
+  ThemeProvider,
+  type ErrorBoundaryProps,
+} from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { SQLiteProvider } from 'expo-sqlite';
+import { Platform, useColorScheme } from 'react-native';
+
+import { Bootstrap } from '@/components/bootstrap';
+import { DatabaseGate } from '@/components/database-gate';
+import { DatabaseInUse, isDatabaseInUse } from '@/components/database-in-use';
+import { Colors } from '@/constants/theme';
+import { DATABASE_NAME, migrateDb } from '@/data/db';
+import { configureNotificationHandler } from '@/services/reminders';
+import { AppStateProvider } from '@/state/app-state';
+
+SplashScreen.preventAutoHideAsync();
+configureNotificationHandler();
+
+/**
+ * Catches what DatabaseGate can't prevent: this page got the lock, so whatever still holds the
+ * database ignores it, such as a tab opened before the gate existed.
+ */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  if (Platform.OS === 'web' && isDatabaseInUse(props.error)) {
+    return <DatabaseInUse stuck onUseHere={() => window.location.reload()} />;
+  }
+  return <RouterErrorBoundary {...props} />;
+}
+
+export default function RootLayout() {
+  const scheme = useColorScheme();
+  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const navTheme = scheme === 'dark' ? DarkTheme : DefaultTheme;
+
+  return (
+    <ThemeProvider value={{ ...navTheme, colors: { ...navTheme.colors, primary: colors.tint, background: colors.background } }}>
+      <DatabaseGate>
+        <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDb}>
+          <AppStateProvider>
+            <Bootstrap />
+            <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />
+              <Stack.Screen name="onboarding" options={{ title: 'Pick shows' }} />
+              <Stack.Screen name="tv/[id]/index" options={{ title: '' }} />
+              <Stack.Screen name="tv/[id]/season/[season]" options={{ title: 'Season' }} />
+              <Stack.Screen name="movie/[id]" options={{ title: '' }} />
+              <Stack.Screen name="sync/index" options={{ title: 'Sync' }} />
+              <Stack.Screen name="sync/nearby" options={{ title: 'Nearby sync' }} />
+              <Stack.Screen name="plans" options={{ title: 'Plans' }} />
+              <Stack.Screen name="export" options={{ title: 'Export data', presentation: 'modal' }} />
+              <Stack.Screen name="import" options={{ title: 'Import' }} />
+              <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+              <Stack.Screen name="region" options={{ title: 'Region' }} />
+              <Stack.Screen name="feedback/index" options={{ title: 'Send feedback', presentation: 'modal' }} />
+              <Stack.Screen name="feedback/reports" options={{ title: 'Your reports' }} />
+              <Stack.Screen name="about" options={{ title: 'About & credits' }} />
+              <Stack.Screen name="auth/index" options={{ title: 'Sign in' }} />
+              <Stack.Screen name="auth/email" options={{ title: 'Sign in' }} />
+              <Stack.Screen name="auth/verify" options={{ title: 'Confirm email' }} />
+              <Stack.Screen name="auth/reset" options={{ title: 'Reset password' }} />
+              <Stack.Screen name="auth/callback" options={{ title: 'Sign in', headerBackVisible: false }} />
+              <Stack.Screen name="account" options={{ title: 'Account' }} />
+            </Stack>
+          </AppStateProvider>
+        </SQLiteProvider>
+      </DatabaseGate>
+    </ThemeProvider>
+  );
+}

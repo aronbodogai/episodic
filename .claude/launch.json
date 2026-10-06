@@ -1,0 +1,47 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mock-github",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["worker/scripts/mock-github.mjs"],
+      "port": 9999
+    },
+    {
+      "name": "worker",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "worker", "run", "dev", "--", "--port", "8787"],
+      "port": 8787
+    },
+    {
+      "name": "mock-supabase",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/mock-supabase.mjs"],
+      "port": 54321
+    },
+    {
+      "name": "web-e2e",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/start-web-e2e.mjs"],
+      "port": 8081
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["expo", "start", "--port", "8081"],
+      "port": 8081
+    },
+    {
+      "name": "web-e2e-8082",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/start-web-e2e.mjs", "8082"],
+      "port": 8082
+    },
+    {
+      "name": "site",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "site", "run", "dev"],
+      "port": 8790
+    }
+  ]
+}

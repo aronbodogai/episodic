@@ -1,0 +1,118 @@
+import { Image } from 'expo-image';
+import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
+
+import { Spacing } from '@/constants/theme';
+import { TITLE_STATES, type MediaType, type TitleState } from '@/core/types';
+import { useTheme } from '@/hooks/use-theme';
+import { ensureNotificationPermission } from '@/services/reminders';
+import { logoUrl } from '@/tmdb/images';
+import type { TmdbProvider } from '@/tmdb/types';
+
+import { stateLabel } from './format';
+import { Icon, Poster, Txt } from './ui';
+
+export function TitleHeader({
+  name,
+  posterPath,
+  meta,
+  status,
+}: {
+  name: string;
+  posterPath: string | null | undefined;
+  meta: string;
+  status?: string | null;
+}) {
+  return (
+    <View style={styles.header}>
+      <Poster path={posterPath} title={name} width={96} />
+      <View style={{ flex: 1, gap: Spacing.one }}>
+        <Txt variant="title">{name}</Txt>
+        <Txt variant="subhead" color="textSecondary">
+          {meta}
+        </Txt>
+        {status ? (
+          <Txt variant="footnote" style={{ fontWeight: '600' }}>
+            {status}
+          </Txt>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** Streaming services in the person's region. TMDB requires crediting JustWatch for this data. */
+export function Providers({ providers }: { providers: TmdbProvider[] }) {
+  const theme = useTheme();
+  if (providers.length === 0) {
+    return (
+      <Txt variant="footnote" color="textSecondary">
+        Not streaming in your region right now.
+      </Txt>
+    );
+  }
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <View style={styles.providers}>
+        {providers.slice(0, 8).map((p) => (
+          <Image
+            key={p.provider_id}
+            source={{ uri: logoUrl(p.logo_path) ?? undefined }}
+            style={[styles.logo, { backgroundColor: theme.backgroundSelected }]}
+            accessibilityLabel={p.provider_name}
+          />
+        ))}
+      </View>
+      <Txt variant="footnote" color="textSecondary">
+        Streaming data: JustWatch
+      </Txt>
+    </View>
+  );
+}
+
+export function chooseState(type: MediaType, current: TitleState, onPick: (state: TitleState) => void, onRemove: () => void) {
+  Alert.alert('Status', undefined, [
+    ...TITLE_STATES.filter((s) => s !== current).map((s) => ({ text: stateLabel(s, type), onPress: () => onPick(s) })),
+    { text: 'Remove from library', style: 'destructive' as const, onPress: onRemove },
+    { text: 'Cancel', style: 'cancel' as const },
+  ]);
+}
+
+/** Turning a reminder on is when iOS asks for notification permission, never earlier. */
+export async function confirmReminders(): Promise<boolean> {
+  const granted = await ensureNotificationPermission();
+  if (!granted) {
+    Alert.alert('Notifications are off', 'Turn on notifications for Episodic in iOS Settings to get reminders.', [
+      { text: 'Not now', style: 'cancel' },
+      { text: 'Open Settings', onPress: () => Linking.openSettings() },
+    ]);
+  }
+  return granted;
+}
+
+export function StarRating({ value, onChange }: { value: number | null; onChange: (value: number | null) => void }) {
+  return (
+    <View style={styles.stars} accessibilityRole="adjustable" accessibilityLabel={`Rating ${value ?? 0} of 5`}>
+      {[1, 2, 3, 4, 5].map((i) => {
+        const v = value ?? 0;
+        const name = v >= i ? 'star.fill' : v >= i - 0.5 ? 'star.leadinghalf.filled' : 'star';
+        return (
+          <Pressable
+            key={i}
+            hitSlop={6}
+            accessibilityLabel={`${i} stars`}
+            // Tapping the same star again takes off half a star; tapping half a star clears it.
+            onPress={() => onChange(v === i ? i - 0.5 : v === i - 0.5 && i === 1 ? null : i)}>
+            <Icon name={name} size={26} color="tint" />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start' },
+  providers: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  logo: { width: 40, height: 40, borderRadius: 9 },
+  stars: { flexDirection: 'row', gap: Spacing.two },
+});

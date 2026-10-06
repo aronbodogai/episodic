@@ -1,0 +1,226 @@
+# Episodic
+
+Track shows and movies, get a morning digest when new episodes and releases land, and keep your library on your own devices.
+
+iPhone app built with Expo SDK 57 (React Native, TypeScript, Expo Router). Show and movie data comes from [TMDB](https://www.themoviedb.org).
+
+## How it fits together
+
+| Piece | Where | What it does |
+|---|---|---|
+| App | `src/` | Everything for the Free plan: library, reminders, nearby sync, import and export |
+| Library | SQLite on the device | Tracked titles and watched episodes. Never leaves the device on the Free plan |
+| TMDB | Called straight from the app | Search, show and movie pages, air dates, release dates, streaming services |
+| Reminders | Local notifications | One digest per day, planned on the device from cached air dates |
+| Nearby sync | `expo-nearby-connections` | iPhone and iPad sync over Bluetooth or peer-to-peer Wi-Fi (Apple Multipeer Connectivity) |
+| Feedback | `worker/` (Cloudflare Worker) | Turns in-app reports into GitHub issues; also serves a rotatable TMDB token |
+| Accounts and Plus | `supabase/` | Optional accounts: email and password, Google, or Sign in with Apple. Free accounts are one auth row; library tables are Plus-only |
+| Website | `site/` (Cloudflare static files) | episodic.aroncreates.com: home page, privacy policy, support, and the page sign-in links land on |
+
+### Free and Plus
+
+- **Guest:** nothing stored in Supabase.
+- **Free account:** one row in `auth.users`. The app never refreshes the session in the background, because every refresh counts as a monthly active user.
+- **Plus (not built yet):** cloud sync, the web app and server alerts. The database already refuses library writes unless an active entitlement exists (`public.is_plus()` in the migration).
+
+Charging for Plus makes the app commercial under TMDB's terms. Get a TMDB commercial license before launching it.
+
+### Sync rules
+
+Nearby sync, backup import and (later) cloud sync use the same merge in `src/core/merge.ts`:
+
+- Every record has an `updatedAt`. The newest one wins, and ties are broken on content so both devices reach the same result.
+- Removing a title or unwatching an episode leaves a tombstone, so an old device can't bring it back.
+- Nearby sync sends the whole library as a backup file in chunks. Libraries are small (a few hundred KB), so there are no deltas yet.
+- Both people confirm a 4-digit code before anything is exchanged.
+
+## Setup
+
+1. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+2. Copy `.env.example` to `.env.local` and add your TMDB "API Read Access Token" from https://www.themoviedb.org/settings/api. Other values are optional.
+
+3. Start the dev server and open the app in Expo Go on your iPhone:
+
+   ```bash
+   npx expo start
+   ```
+
+   Expo Go is enough for most of the app, including email and Google sign-in. Nearby sync and Sign in with Apple need a development build (see below).
+
+## Building for iPhone (no Mac needed)
+
+Apple Developer Program membership ($99/year) is required, even to install development builds on your own phone.
+
+```bash
+npx eas-cli@latest build --profile development --platform ios
+```
+
+```bash
+npx eas-cli@latest build --platform ios
+```
+
+```bash
+npx eas-cli@latest submit --platform ios
+```
+
+Before the first build, change `ios.bundleIdentifier` in `app.json` (currently `com.example.episodic`) to your own reverse-DNS ID.
+
+## Feedback Worker
+
+```bash
+cd worker
+npm install
+npx wrangler r2 bucket create episodic-feedback-screenshots
+npx wrangler secret put GITHUB_TOKEN
+npx wrangler secret put REPORT_SECRET
+npx wrangler secret put TMDB_READ_TOKEN
+npm run deploy
+```
+
+- Set `GITHUB_REPO` in `worker/wrangler.jsonc` to a **private** repo. The token needs write access to that repo's issues only (a fine-grained token).
+- `REPORT_SECRET` is any long random string. It signs the report tokens the app uses to check status.
+- Put the deployed URL in `EXPO_PUBLIC_API_URL`.
+- To show a status in the app, add the `planned` label to an issue, or close it with `fixed` and `fixed-in:1.0.2`.
+
+## Website
+
+`site/` is https://episodic.aroncreates.com: the home page, the privacy policy and support page that App Store Connect asks for, and `/auth/callback`, where Supabase sends sign-in links it can't hand to the app (in Expo Go, for example). It's plain HTML with a small build script (`site/build.mjs`) that wraps each page in `site/src/layout.html`. Cloudflare serves it as static files, which is free and runs no Worker code.
+
+```bash
+cd site
+npm install
+npm run dev
+```
+
+That builds into `site/dist` and serves it on http://localhost:8790 with the production headers from `site/src/static/_headers`. Rebuild with `npm run build` after editing. `npm test` checks which message the sign-in page shows.
+
+Before the first deploy, fill in `owner` and `contactEmail` in `site/site.config.mjs`. They're shown in the privacy policy, the support page and the footer, and `npm run deploy` refuses to publish without them. Add `appStoreUrl` once the app is live, and the "Coming soon" labels turn into a download button.
+
+```bash
+npm run deploy
+```
+
+That creates the `episodic-site` Worker and attaches `episodic.aroncreates.com` to it. aroncreates.com is in the same Cloudflare account, so Cloudflare adds the DNS record and certificate itself.
+
+- The privacy policy describes what the app does today. Change it, and its date, whenever data handling changes: cloud sync, analytics, or an email provider (add the SMTP provider to its table when you set one up).
+- It says sign-in security logs are kept for up to 7 days. Make that true by turning on "Disable writing auth audit logs to project database" in Supabase under Authentication → Audit Logs. Otherwise Supabase also keeps those records, with IP addresses, in the database indefinitely, even after an account is deleted. The CLI config has no setting for this.
+- The app links to the privacy policy and support page from About & credits, through `EXPO_PUBLIC_PRIVACY_URL` and `EXPO_PUBLIC_SUPPORT_URL`.
+
+## Accounts (optional, Supabase)
+
+People can sign in with email and password, Google, or Apple. The app asks the project which providers are on (`/auth/v1/settings`) and hides the buttons for the rest, so you can turn them on one at a time.
+
+The project is `episodic` (ref `mtrtdavjczenjkugkplp`, Frankfurt, free plan). Its auth settings live in `supabase/config.toml` and go up with the Supabase CLI (a dev dependency):
+
+```bash
+npx supabase login
+```
+
+```bash
+npx supabase link --project-ref mtrtdavjczenjkugkplp
+```
+
+```bash
+npx supabase db push
+```
+
+```bash
+npx supabase config push
+```
+
+`config push` shows a diff per service and asks before changing anything. Secrets come from `.env` (gitignored) through `env(...)` in the config.
+
+1. **App keys:** the project URL and publishable key are in `.env`. For EAS builds, add them as EAS environment variables too, because `.env` files are gitignored and don't upload.
+2. **URLs** (`[auth]`): the site URL is `https://episodic.aroncreates.com`. Redirect URLs are `episodic://auth/callback`, `https://episodic.aroncreates.com/auth/callback`, and for development `http://localhost:*/**` (web, any port) and `exp://localhost:*/--/**` (Expo Go). Remove the development ones before launch. Supabase rejects redirect URLs with an IP host, even listed exactly, so in Expo Go the app sends Google's redirect to `exp://localhost:…` instead of the dev machine's address; the browser sheet only checks the `exp` scheme. Email links can't use that trick, so in Expo Go they land on the site URL, where the website tells people what to do next.
+3. **Email and password** (`[auth.email]`): confirmation is required, the minimum password length is 8 (the same as the app), and there are 60 seconds between emails.
+   - Free projects can't change email templates while they use Supabase's built-in sender. Until custom SMTP is set up, the emails contain Supabase's default link. The app accepts it: the link comes back to `/auth/callback`, which finishes sign-up or opens the new-password screen. It only works when the link is opened on the device or browser that asked for it; otherwise the person confirms, then signs in.
+   - The built-in sender only delivers to your own Supabase team's addresses, at 2 emails an hour. Before anyone else signs up, add an SMTP provider (for example Resend, Amazon SES or Postmark) under `[auth.email.smtp]`, uncomment the two `[auth.email.template.*]` sections, and push. The emails then carry the code from `supabase/templates/`, which the app asks for. The templates say codes expire in an hour, the default.
+4. **Google** (`[auth.external.google]`, on):
+   - In Google Cloud Console, set up the OAuth consent screen (app name, support email, and only the `openid`, `email` and `profile` scopes). While it's in Testing, only listed test users can sign in.
+   - The OAuth client is a **Web application** with `https://mtrtdavjczenjkugkplp.supabase.co/auth/v1/callback` as its authorized redirect URI. Google answers `redirect_uri_mismatch` if that line is missing or different.
+   - Its ID and secret are in `.env` as `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`.
+   - Sign-in runs in the system browser sheet and comes back through `episodic://auth/callback` (or `/auth/callback` on the web), so the same setup works in Expo Go, development builds, the App Store build and the web. On iPhone, iOS first asks whether Episodic may use "supabase.co" to sign in; that's the standard prompt for browser sign-in. A Supabase custom domain (paid add-on) puts your own domain there and on Google's screen.
+5. **Apple** (`[auth.external.apple]`, off): set `client_id` to your real bundle ID once `app.json` has it, turn it on and push. The native flow doesn't need the 6-monthly secret rotation that web sign-in does. Once the iPhone app offers Google, Apple's guideline 4.8 requires an equally prominent privacy-focused login next to it. Sign in with Apple meets that, so turn it on before submitting.
+
+## Checks
+
+```bash
+npm run typecheck
+```
+
+```bash
+npm run lint
+```
+
+```bash
+npm test
+```
+
+```bash
+cd worker && npm run typecheck && npm test
+```
+
+```bash
+cd site && npm test
+```
+
+## Local end-to-end run (web)
+
+Runs the real app in a browser against real TMDB data, with feedback going through the local Worker to a fake GitHub, and accounts going to a fake Supabase Auth. Start the servers in separate terminals (or use `.claude/launch.json`):
+
+```bash
+node worker/scripts/mock-github.mjs
+```
+
+```bash
+cd worker && npm run dev -- --port 8787
+```
+
+```bash
+node scripts/mock-supabase.mjs
+```
+
+```bash
+node scripts/start-web-e2e.mjs
+```
+
+Then open http://localhost:8081. If 8081 is taken, pass another port, for example `node scripts/start-web-e2e.mjs 8082`. `worker/.dev.vars` (gitignored) holds the local test values. To move a report along, change its issue in the fake GitHub:
+
+```bash
+curl -X PATCH http://localhost:9999/repos/local/episodic-feedback/issues/1 -d '{"labels":["planned"]}'
+```
+
+The fake Supabase keeps users in memory and doesn't send email. To read a sign-up or password code:
+
+```bash
+curl http://localhost:54321/_mail
+```
+
+"Continue with Google" opens a fake account chooser on the mock instead of Google.
+
+What the web build can't cover: nearby sync, notifications, Sign in with Apple, the iPhone browser sheet for Google and the native file share sheet. Some status menus use native alerts, which do nothing on the web, so those need a device.
+
+## Before the App Store
+
+- [ ] Replace the Expo icon and splash images in `assets/`.
+- [ ] Add TMDB's logo to the About screen (`src/app/about.tsx`); their terms require it. Get it from https://www.themoviedb.org/about/logos-attribution.
+- [ ] Deploy the website (see Website) and give App Store Connect its privacy policy URL (https://episodic.aroncreates.com/privacy) and support URL (https://episodic.aroncreates.com/support). Re-read the privacy policy against the final app first.
+- [ ] Fill in the App Store privacy labels: feedback counts as customer support data, diagnostics as diagnostics.
+- [ ] Sign in with Apple accounts: revoke the Apple token when someone deletes their account (Apple requires this). This isn't implemented yet.
+- [ ] Accounts: custom SMTP, the two code email templates, and production redirect URLs in Supabase (see Accounts above). Give App Review a demo email account in App Store Connect.
+- [ ] Test nearby sync on two real devices. It needs a development build and hasn't run on hardware yet.
+
+## Not built yet
+
+- Plus: in-app purchase, cloud sync engine, web app with the cloud library, server alerts for announcements, calendar feed.
+- Exact episode air times (TVmaze). TMDB only has dates, so a US evening episode can appear a day early in Europe.
+- Shake to report a bug, and a home screen widget.
+
+## Data sources
+
+This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability is provided by JustWatch.

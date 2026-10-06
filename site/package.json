@@ -1,0 +1,14 @@
+{
+  "name": "episodic-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs && wrangler dev --port 8790",
+    "test": "node --test",
+    "deploy": "node build.mjs --strict && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.147.0"
+  }
+}
