@@ -7,6 +7,7 @@ import { goBack } from '@/components/nav';
 import { providerLabel } from '@/components/sign-in-options';
 import { Button, Group, Notice, Row, Screen, Section } from '@/components/ui';
 import { deleteAccount, signOut } from '@/services/auth';
+import { PLUS_ENABLED } from '@/services/config';
 import { useAppState } from '@/state/app-state';
 
 export default function AccountScreen() {
@@ -57,7 +58,7 @@ export default function AccountScreen() {
       <Section>
         <Group>
           <Row title={email ?? 'Apple account'} subtitle={providerLabel(account.provider)} />
-          <Row title="Plan" value="Free" onPress={() => router.push('/plans')} chevron />
+          {PLUS_ENABLED ? <Row title="Plan" value="Free" onPress={() => router.push('/plans')} chevron /> : null}
         </Group>
       </Section>
 

@@ -12,6 +12,12 @@ const REMOTE_KEY = 'remote-config';
 /** Base URL of the Cloudflare Worker (feedback and remote config). Empty disables both. */
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
 
+/**
+ * Shows Plus: the Plans screen, cloud sync, server alerts and the calendar feed. Off until Plus can be
+ * bought, because charging for it makes the app commercial under TMDB's terms. EXPO_PUBLIC_PLUS=1 turns it on.
+ */
+export const PLUS_ENABLED = process.env.EXPO_PUBLIC_PLUS === '1';
+
 interface RemoteConfig {
   tmdbBaseUrl?: string;
   tmdbToken?: string;

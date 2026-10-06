@@ -4,6 +4,7 @@ import { formatTime, thisDevice } from '@/components/format';
 import { providerLabel } from '@/components/sign-in-options';
 import { Group, Row, Screen, Section } from '@/components/ui';
 import { accountsConfigured } from '@/services/auth';
+import { PLUS_ENABLED } from '@/services/config';
 import { regionName } from '@/services/settings';
 import { useAppState } from '@/state/app-state';
 
@@ -17,7 +18,7 @@ export default function SettingsScreen() {
           {account ? (
             <Row
               title={account.email ?? 'Your account'}
-              subtitle={`Free account · ${providerLabel(account.provider)}`}
+              subtitle={providerLabel(account.provider)}
               onPress={() => router.push('/account')}
               chevron
             />
@@ -31,7 +32,7 @@ export default function SettingsScreen() {
           ) : (
             <Row title="Guest" subtitle={`Your library is on ${thisDevice}.`} />
           )}
-          <Row title="Plan" value="Free" onPress={() => router.push('/plans')} chevron />
+          {PLUS_ENABLED ? <Row title="Plan" value="Free" onPress={() => router.push('/plans')} chevron /> : null}
         </Group>
       </Section>
 

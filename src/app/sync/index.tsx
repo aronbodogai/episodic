@@ -3,13 +3,14 @@ import { View } from 'react-native';
 
 import { plural } from '@/components/format';
 import { Badge, Group, Row, Screen, Section, Txt } from '@/components/ui';
+import { PLUS_ENABLED } from '@/services/config';
 import { useLibraryQuery } from '@/state/app-state';
 
-function Title({ text, badge }: { text: string; badge: string }) {
+function Title({ text, badge }: { text: string; badge?: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <Txt variant="headline">{text}</Txt>
-      <Badge label={badge} filled={badge !== 'FREE'} />
+      {badge ? <Badge label={badge} filled={badge !== 'FREE'} /> : null}
     </View>
   );
 }
@@ -31,18 +32,20 @@ export default function SyncScreen() {
       <Section>
         <Group>
           <Row
-            title={<Title text="Nearby sync" badge="FREE" />}
+            title={<Title text="Nearby sync" badge={PLUS_ENABLED ? 'FREE' : undefined} />}
             subtitle="iPhone and iPad over Bluetooth or Wi-Fi. No internet, no account."
             onPress={() => router.push('/sync/nearby')}
             chevron
             numberOfLines={2}
           />
-          <Row
-            title={<Title text="Cloud sync" badge="PLUS" />}
-            subtitle="Automatic on every device, including the web."
-            onPress={() => router.push('/plans')}
-            chevron
-          />
+          {PLUS_ENABLED ? (
+            <Row
+              title={<Title text="Cloud sync" badge="PLUS" />}
+              subtitle="Automatic on every device, including the web."
+              onPress={() => router.push('/plans')}
+              chevron
+            />
+          ) : null}
           <Row title="Backup file" subtitle="Export now, import on any device." onPress={() => router.push('/export')} chevron />
         </Group>
       </Section>

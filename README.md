@@ -23,6 +23,8 @@ iPhone app built with Expo SDK 57 (React Native, TypeScript, Expo Router). Show 
 - **Free account:** one row in `auth.users`. The app never refreshes the session in the background, because every refresh counts as a monthly active user.
 - **Plus (not built yet):** cloud sync, the web app and server alerts. The database already refuses library writes unless an active entitlement exists (`public.is_plus()` in the migration).
 
+The app hides Plus (the Plans screen, PLUS badges, cloud sync and the calendar feed) unless `EXPO_PUBLIC_PLUS=1`, so App Store builds don't advertise something they can't sell.
+
 Charging for Plus makes the app commercial under TMDB's terms. Get a TMDB commercial license before launching it.
 
 ### Sync rules

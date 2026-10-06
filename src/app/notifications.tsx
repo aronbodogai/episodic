@@ -8,6 +8,7 @@ import { Button, Group, Row, Screen, Section, ToggleRow, Txt } from '@/component
 import { Spacing } from '@/constants/theme';
 import type { ReminderPrefs } from '@/core/digest';
 import { useTheme } from '@/hooks/use-theme';
+import { PLUS_ENABLED } from '@/services/config';
 import {
   ensureNotificationPermission,
   notificationPermission,
@@ -90,13 +91,15 @@ export default function NotificationsScreen() {
         </Group>
       </Section>
 
-      <Section footer="These need a server that knows your library, so they come with Plus.">
-        <Group>
-          <ToggleRow title="New season announced" badge="PLUS" value={false} onValueChange={() => {}} disabled />
-          <ToggleRow title="Show ended or cancelled" badge="PLUS" value={false} onValueChange={() => {}} disabled />
-          <ToggleRow title="New on my services" badge="PLUS" value={false} onValueChange={() => {}} disabled />
-        </Group>
-      </Section>
+      {PLUS_ENABLED ? (
+        <Section footer="These need a server that knows your library, so they come with Plus.">
+          <Group>
+            <ToggleRow title="New season announced" badge="PLUS" value={false} onValueChange={() => {}} disabled />
+            <ToggleRow title="Show ended or cancelled" badge="PLUS" value={false} onValueChange={() => {}} disabled />
+            <ToggleRow title="New on my services" badge="PLUS" value={false} onValueChange={() => {}} disabled />
+          </Group>
+        </Section>
+      ) : null}
     </Screen>
   );
 }

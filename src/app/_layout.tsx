@@ -15,6 +15,7 @@ import { DatabaseGate } from '@/components/database-gate';
 import { DatabaseInUse, isDatabaseInUse } from '@/components/database-in-use';
 import { Colors } from '@/constants/theme';
 import { DATABASE_NAME, migrateDb } from '@/data/db';
+import { PLUS_ENABLED } from '@/services/config';
 import { configureNotificationHandler } from '@/services/reminders';
 import { AppStateProvider } from '@/state/app-state';
 
@@ -52,7 +53,9 @@ export default function RootLayout() {
               <Stack.Screen name="movie/[id]" options={{ title: '' }} />
               <Stack.Screen name="sync/index" options={{ title: 'Sync' }} />
               <Stack.Screen name="sync/nearby" options={{ title: 'Nearby sync' }} />
-              <Stack.Screen name="plans" options={{ title: 'Plans' }} />
+              <Stack.Protected guard={PLUS_ENABLED}>
+                <Stack.Screen name="plans" options={{ title: 'Plans' }} />
+              </Stack.Protected>
               <Stack.Screen name="export" options={{ title: 'Export data', presentation: 'modal' }} />
               <Stack.Screen name="import" options={{ title: 'Import' }} />
               <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />

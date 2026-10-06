@@ -7,6 +7,7 @@ import { addDays, toDateString } from '@/core/dates';
 import { HORIZON_DAYS } from '@/core/digest';
 import { formatEpisodeCode } from '@/core/progress';
 import { upcomingEpisodes, upcomingMovies } from '@/data/cache';
+import { PLUS_ENABLED } from '@/services/config';
 import { useLibraryQuery } from '@/state/app-state';
 
 interface Item {
@@ -57,16 +58,18 @@ export default function UpcomingScreen() {
     <Screen
       title="Upcoming"
       headerRight={
-        <Pressable
-          onPress={() => router.push('/plans')}
-          accessibilityRole="button"
-          accessibilityLabel="Subscribe in your calendar, a Plus feature"
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Txt variant="subhead" color="tint">
-            Subscribe
-          </Txt>
-          <Badge label="PLUS" />
-        </Pressable>
+        PLUS_ENABLED ? (
+          <Pressable
+            onPress={() => router.push('/plans')}
+            accessibilityRole="button"
+            accessibilityLabel="Subscribe in your calendar, a Plus feature"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Txt variant="subhead" color="tint">
+              Subscribe
+            </Txt>
+            <Badge label="PLUS" />
+          </Pressable>
+        ) : undefined
       }>
       {data && data.length === 0 ? (
         <EmptyState
