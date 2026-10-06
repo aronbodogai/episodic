@@ -219,7 +219,6 @@ What the web build can't cover: nearby sync, notifications, Sign in with Apple, 
 
 ## Before the App Store
 
-- [ ] Add TMDB's logo to the About screen (`src/app/about.tsx`); their terms require it. Get it from https://www.themoviedb.org/about/logos-attribution.
 - [ ] Deploy the website (see Website) and give App Store Connect its privacy policy URL (https://episodic.aroncreates.com/privacy) and support URL (https://episodic.aroncreates.com/support). Re-read the privacy policy against the final app first.
 - [ ] Fill in the App Store privacy labels: feedback counts as customer support data, diagnostics as diagnostics.
 - [ ] Sign in with Apple accounts: revoke the Apple token when someone deletes their account (Apple requires this). This isn't implemented yet.

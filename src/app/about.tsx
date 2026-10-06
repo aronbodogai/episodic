@@ -1,6 +1,9 @@
+import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
+import { StyleSheet, View } from 'react-native';
 
 import { Group, Row, Screen, Section, Txt } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { appVersion } from '@/services/diagnostics';
 
 const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL ?? '';
@@ -9,8 +12,13 @@ const SUPPORT_URL = process.env.EXPO_PUBLIC_SUPPORT_URL ?? '';
 export default function AboutScreen() {
   return (
     <Screen>
+      <View style={styles.header}>
+        <Image source={require('@/assets/images/icon.png')} style={styles.icon} accessible={false} />
+        <Txt variant="title">Episodic</Txt>
+      </View>
       <Section title="Data sources">
-        {/* TMDB's terms require their logo here: add it from https://www.themoviedb.org/about/logos-attribution */}
+        {/* TMDB's terms ask for their logo, smaller than the app's own. Keep the file as TMDB supplies it. */}
+        <Image source={require('@/assets/images/tmdb.svg')} style={styles.tmdb} contentFit="contain" accessibilityLabel="TMDB" />
         <Txt>This product uses the TMDB API but is not endorsed or certified by TMDB.</Txt>
         <Txt color="textSecondary">Streaming availability is provided by JustWatch.</Txt>
         <Group>
@@ -28,3 +36,10 @@ export default function AboutScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  header: { alignItems: 'center', gap: Spacing.two, paddingTop: Spacing.three },
+  icon: { width: 72, height: 72, borderRadius: 16 },
+  // The logo file is 273.42 by 35.52.
+  tmdb: { width: 128, aspectRatio: 273.42 / 35.52 },
+});
