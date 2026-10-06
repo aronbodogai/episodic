@@ -72,6 +72,16 @@ npx eas-cli@latest submit --platform ios
 
 Before the first build, change `ios.bundleIdentifier` in `app.json` (currently `com.example.episodic`) to your own reverse-DNS ID.
 
+## Icon and splash
+
+`scripts/brand.mjs` draws the icon (a play button cut into three episodes) and writes every image made from it: the app icon, the splash images, the Android icons, the web favicon and the website's icons. To change the shapes or colors, edit the script and run it:
+
+```bash
+node scripts/brand.mjs
+```
+
+On iOS the app uses `assets/episodic.icon`, an Icon Composer file. Xcode turns it into the Liquid Glass icon on iOS 26 and flat icons for older versions. To fine-tune the glass, open it in Icon Composer on a Mac; rerunning the script overwrites those changes. Expo Go shows its own icon and splash, so check them in a development or release build.
+
 ## Feedback Worker
 
 ```bash
@@ -209,13 +219,13 @@ What the web build can't cover: nearby sync, notifications, Sign in with Apple, 
 
 ## Before the App Store
 
-- [ ] Replace the Expo icon and splash images in `assets/`.
 - [ ] Add TMDB's logo to the About screen (`src/app/about.tsx`); their terms require it. Get it from https://www.themoviedb.org/about/logos-attribution.
 - [ ] Deploy the website (see Website) and give App Store Connect its privacy policy URL (https://episodic.aroncreates.com/privacy) and support URL (https://episodic.aroncreates.com/support). Re-read the privacy policy against the final app first.
 - [ ] Fill in the App Store privacy labels: feedback counts as customer support data, diagnostics as diagnostics.
 - [ ] Sign in with Apple accounts: revoke the Apple token when someone deletes their account (Apple requires this). This isn't implemented yet.
 - [ ] Accounts: custom SMTP, the two code email templates, and production redirect URLs in Supabase (see Accounts above). Give App Review a demo email account in App Store Connect.
 - [ ] Test nearby sync on two real devices. It needs a development build and hasn't run on hardware yet.
+- [ ] Look at the icon and splash screen on an iPhone in a development build. The Liquid Glass icon was written by `scripts/brand.mjs`, not exported from Icon Composer, and hasn't been seen on a device yet.
 
 ## Not built yet
 

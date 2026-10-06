@@ -152,17 +152,6 @@ a:hover {
   height: 30px;
 }
 
-.brand-mark rect {
-  fill: var(--tint);
-}
-
-.brand-mark path {
-  fill: none;
-  stroke: var(--on-tint);
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-
 .header-nav {
   display: flex;
   gap: 4px;
