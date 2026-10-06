@@ -221,7 +221,7 @@ What the web build can't cover: nearby sync, notifications, Sign in with Apple, 
 
 ## Before the App Store
 
-- [ ] Deploy the website (see Website) and give App Store Connect its privacy policy URL (https://episodic.aroncreates.com/privacy) and support URL (https://episodic.aroncreates.com/support). Re-read the privacy policy against the final app first.
+- [ ] Give App Store Connect the website's privacy policy URL (https://episodic.aroncreates.com/privacy) and support URL (https://episodic.aroncreates.com/support). Re-read the privacy policy against the final app first, and redeploy the site if it changes.
 - [ ] Fill in the App Store privacy labels: feedback counts as customer support data, diagnostics as diagnostics.
 - [ ] Sign in with Apple accounts: revoke the Apple token when someone deletes their account (Apple requires this). This isn't implemented yet.
 - [ ] Accounts: custom SMTP, the two code email templates, and production redirect URLs in Supabase (see Accounts above). Give App Review a demo email account in App Store Connect.
