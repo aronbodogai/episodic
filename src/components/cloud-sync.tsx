@@ -2,6 +2,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { AppState } from 'react-native';
 
+import { publishCalendar } from '@/services/calendar';
 import { isNotPlus, syncNow } from '@/services/cloud-sync';
 import { useAppState } from '@/state/app-state';
 
@@ -12,7 +13,8 @@ const DEBOUNCE_MS = 2000;
 
 /**
  * Keeps a Plus account's library in sync: on launch, when the app comes back to the foreground,
- * shortly after each change on this device, and every minute while it's open.
+ * shortly after each change on this device, and every minute while it's open. Devices that
+ * publish the Plus calendar feed update it after each round, when it changed.
  */
 export function CloudSync() {
   const db = useSQLiteContext();
@@ -23,10 +25,12 @@ export function CloudSync() {
   const sync = useEffectEvent(() => {
     if (!account || !plus) return;
     syncedVersion.current = libraryVersion;
-    syncNow(db, account, libraryChanged).catch((error: unknown) => {
-      if (isNotPlus(error)) setPlus(false);
-      // Otherwise offline or a server hiccup: the next round tries again.
-    });
+    syncNow(db, account, libraryChanged)
+      .then(() => publishCalendar(db))
+      .catch((error: unknown) => {
+        if (isNotPlus(error)) setPlus(false);
+        // Otherwise offline or a server hiccup: the next round tries again.
+      });
   });
 
   useEffect(() => {

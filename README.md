@@ -58,6 +58,14 @@ on conflict (user_id) do update set expires_at = excluded.expires_at, source = '
 
 To switch it off, delete that row. The app notices on the next sync, or when someone opens Settings → Sync.
 
+### Calendar feed (Plus)
+
+Upcoming → Add to calendar saves a calendar of the next six months of episodes and releases to the account (`public.publish_calendar`) and offers Apple Calendar, Google Calendar and Outlook, each opening that app's subscribe screen, plus Copy or Share link and Make a new link.
+
+- The calendar comes from the device (`src/services/calendar.ts`), the same entries as the .ics export. Devices where someone tapped Add to calendar update it after each sync, when it changed.
+- The `episodic-calendar` Worker (`worker/src/calendar.ts`, calendar.episodic.aroncreates.com) serves `/<token>.ics` to calendar apps, which can't sign in. It asks Supabase (`public.calendar_feed`) with the public key and stores nothing; a link only works while its owner has Plus.
+- `EXPO_PUBLIC_CALENDAR_URL` is the Worker's address. Deploy it with `npm run deploy:calendar` in `worker/`.
+
 ## Setup
 
 1. Install dependencies:

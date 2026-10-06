@@ -1,4 +1,4 @@
-import { buildIcs } from '../ics';
+import { buildIcs, subscribeLinks } from '../ics';
 import { applyExternalTitles, pickMatch } from '../importing';
 import { ChunkAssembler, chunkMessages, decodeMessage, encodeMessage, pairingCode } from '../nearby-protocol';
 import { title } from './fixtures';
@@ -74,5 +74,14 @@ describe('nearby protocol', () => {
     expect(decodeMessage('nope')).toBeNull();
     expect(decodeMessage(JSON.stringify({ t: 'chunk', id: 'x', i: 3, n: 2, data: '' }))).toBeNull();
     expect(decodeMessage(JSON.stringify({ t: 'hello', p: 'other', v: 1, nonce: 'n', name: 'x' }))).toBeNull();
+  });
+});
+
+describe('subscribeLinks', () => {
+  it('opens each calendar app on its subscribe screen for the feed', () => {
+    const links = subscribeLinks('https://calendar.example.com/abc.ics');
+    expect(links.apple).toBe('webcal://calendar.example.com/abc.ics');
+    expect(links.google).toBe('https://calendar.google.com/calendar/render?cid=webcal%3A%2F%2Fcalendar.example.com%2Fabc.ics');
+    expect(links.outlook).toBe('https://outlook.live.com/calendar/0/addfromweb?url=https%3A%2F%2Fcalendar.example.com%2Fabc.ics&name=Episodic');
   });
 });

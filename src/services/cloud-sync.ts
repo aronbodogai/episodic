@@ -12,6 +12,7 @@ import {
 import { loadLibrary, markSynced, unsyncedLibrary, writeLibrary } from '@/data/library';
 
 import { cloudClient, type Account } from './auth';
+import { forgetCalendar } from './calendar';
 import { kv } from './kv';
 
 /**
@@ -93,6 +94,7 @@ export async function checkPlus(account: Account): Promise<boolean> {
 export function forgetCloudSync(): void {
   kv.remove(STATE_KEY);
   kv.remove(PLUS_KEY);
+  forgetCalendar();
   setStatus({ syncing: false, lastSyncedAt: null, error: null });
 }
 

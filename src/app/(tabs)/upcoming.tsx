@@ -1,14 +1,18 @@
 import { router } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useState } from 'react';
 import { Pressable } from 'react-native';
 
+import { openCalendarMenu } from '@/components/calendar-menu';
 import { formatDay } from '@/components/format';
 import { Badge, EmptyState, Group, Icon, Poster, Row, Screen, Section, Txt } from '@/components/ui';
 import { addDays, toDateString } from '@/core/dates';
 import { HORIZON_DAYS } from '@/core/digest';
 import { formatEpisodeCode } from '@/core/progress';
 import { upcomingEpisodes, upcomingMovies } from '@/data/cache';
+import { calendarFeedConfigured } from '@/services/calendar';
 import { PLUS_ENABLED } from '@/services/config';
-import { useLibraryQuery } from '@/state/app-state';
+import { useAppState, useLibraryQuery } from '@/state/app-state';
 
 interface Item {
   key: string;
@@ -21,6 +25,9 @@ interface Item {
 }
 
 export default function UpcomingScreen() {
+  const db = useSQLiteContext();
+  const { plus } = useAppState();
+  const [opening, setOpening] = useState(false);
   const today = toDateString(new Date());
 
   const { data } = useLibraryQuery(async (db) => {
@@ -54,11 +61,23 @@ export default function UpcomingScreen() {
     return [...byDate.entries()];
   }, today);
 
+  async function addToCalendar() {
+    setOpening(true);
+    await openCalendarMenu(db);
+    setOpening(false);
+  }
+
   return (
     <Screen
       title="Upcoming"
       headerRight={
-        PLUS_ENABLED ? (
+        plus && calendarFeedConfigured() ? (
+          <Pressable onPress={addToCalendar} disabled={opening} accessibilityRole="button">
+            <Txt variant="subhead" color={opening ? 'textSecondary' : 'tint'}>
+              {opening ? 'Getting your link…' : 'Add to calendar'}
+            </Txt>
+          </Pressable>
+        ) : PLUS_ENABLED ? (
           <Pressable
             onPress={() => router.push('/plans')}
             accessibilityRole="button"

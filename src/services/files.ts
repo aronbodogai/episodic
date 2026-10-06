@@ -28,7 +28,8 @@ const FORMATS: Record<ExportKind, { ext: string; mimeType: string; uti: string }
   ics: { ext: 'ics', mimeType: 'text/calendar', uti: 'com.apple.ical.ics' },
 };
 
-async function calendarItems(db: SQLiteDatabase): Promise<CalendarItem[]> {
+/** Upcoming episodes and releases for the next six months: the calendar export and the Plus calendar feed. */
+export async function calendarItems(db: SQLiteDatabase): Promise<CalendarItem[]> {
   const today = toDateString(new Date());
   const until = addDays(today, 180);
   const episodes = await upcomingEpisodes(db, today, until);

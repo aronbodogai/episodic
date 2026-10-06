@@ -18,6 +18,7 @@ const oauthFlows = new Map(); // state -> { redirectTo, challenge, method }
 const authCodes = new Map(); // code -> { email, challenge, method }
 const mail = [];
 const cloud = new Map(); // user id -> { tracked: Map, watched_episodes: Map }
+const calendars = new Map(); // user id -> { token, ics }
 let lastStamp = 0;
 
 const now = () => new Date().toISOString();
@@ -318,6 +319,31 @@ const routes = {
 
   'GET /rest/v1/tracked': ({ user, query }) => (user ? readTable('tracked', user, query) : [401, { message: 'Not signed in' }]),
   'GET /rest/v1/watched_episodes': ({ user, query }) => (user ? readTable('watched_episodes', user, query) : [401, { message: 'Not signed in' }]),
+
+  'POST /rest/v1/rpc/publish_calendar': ({ user, body }) => {
+    if (!user) return [401, { message: 'Not signed in' }];
+    if (!isPlus(user)) return [403, { code: '42501', message: 'Plus required' }];
+    const feed = calendars.get(user.id) ?? (body.start ? { token: randomUUID() } : null);
+    if (!feed) return [200, null];
+    feed.ics = body.ics;
+    calendars.set(user.id, feed);
+    // Strings are sent as they are, so encode the JSON string the way PostgREST does.
+    return [200, JSON.stringify(feed.token)];
+  },
+
+  'POST /rest/v1/rpc/reset_calendar_token': ({ user }) => {
+    const feed = user && calendars.get(user.id);
+    if (!feed) return [200, null];
+    feed.token = randomUUID();
+    return [200, JSON.stringify(feed.token)];
+  },
+
+  // The calendar a mock account published, for checking end-to-end runs.
+  'GET /_calendar': ({ query }) => {
+    const user = users.get(query.get('email') ?? '');
+    const feed = user && calendars.get(user.id);
+    return feed ? [200, feed.ics, 'text/calendar'] : [404, { message: 'No calendar' }];
+  },
 
   'GET /_mail': () => [200, mail],
 };

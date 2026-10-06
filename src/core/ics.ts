@@ -45,6 +45,16 @@ function stampOf(d: Date): string {
   return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 }
 
+/** Links that open a calendar app's "subscribe to this calendar" screen for a feed URL. */
+export function subscribeLinks(feedUrl: string): { apple: string; google: string; outlook: string } {
+  const webcal = feedUrl.replace(/^https?:/, 'webcal:');
+  return {
+    apple: webcal,
+    google: `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal)}`,
+    outlook: `https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(feedUrl)}&name=Episodic`,
+  };
+}
+
 export function buildIcs(items: readonly CalendarItem[], now: Date, calendarName = 'Episodic'): string {
   const stamp = stampOf(now);
   const lines = [
