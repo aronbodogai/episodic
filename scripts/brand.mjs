@@ -339,3 +339,12 @@ const favicon = paint(image(48), [roundedSquare(CANVAS, 230)], gradient(48));
 write('assets/images/favicon.png', png(paint(favicon, glyph(), WHITE), { opaque: false }));
 write('site/src/static/favicon.svg', iconSvg);
 write('site/src/static/apple-touch-icon.png', png(flatIcon(180), { opaque: true }));
+
+// The web app's install icons (public/ is copied into the web export). They also show in notifications.
+const roundedIcon = (size) => paint(paint(image(size), [roundedSquare(CANVAS, 230)], gradient(size)), glyph(), WHITE);
+write('public/icon-192.png', png(roundedIcon(192), { opaque: false }));
+write('public/icon-512.png', png(roundedIcon(512), { opaque: false }));
+// Maskable icons get cropped to a circle or squircle, so the glyph stays inside the middle 80%.
+const maskable = paint(paint(image(512), [roundedSquare(CANVAS, 0)], gradient(512)), glyph(), WHITE, glyphIn(512, 0.8));
+write('public/icon-maskable-512.png', png(maskable, { opaque: true }));
+write('public/apple-touch-icon.png', png(flatIcon(180), { opaque: true }));

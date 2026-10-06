@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { formatTime } from '@/components/format';
-import { Button, Group, Row, Screen, Section, ToggleRow, Txt } from '@/components/ui';
+import { Button, Group, Notice, Row, Screen, Section, ToggleRow, Txt } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import type { ReminderPrefs } from '@/core/digest';
 import { useTheme } from '@/hooks/use-theme';
@@ -12,7 +12,9 @@ import { PLUS_ENABLED } from '@/services/config';
 import {
   ensureNotificationPermission,
   notificationPermission,
+  reminderSupport,
   rescheduleReminders,
+  sendTestReminder,
   type PermissionState,
 } from '@/services/reminders';
 import type { Settings } from '@/services/settings';
@@ -20,11 +22,16 @@ import { useAppState } from '@/state/app-state';
 
 const TIMES = [7, 8, 9, 12, 18, 20];
 
+/** Where people change notification permission on each platform. */
+const SYSTEM_SETTINGS = Platform.select({ web: "your browser's site settings", android: 'Android Settings', default: 'iOS Settings' });
+
 export default function NotificationsScreen() {
   const db = useSQLiteContext();
   const theme = useTheme();
   const { settings, updateSettings } = useAppState();
   const [permission, setPermission] = useState<PermissionState | null>(null);
+  const [test, setTest] = useState<'sending' | 'sent' | 'failed' | null>(null);
+  const support = reminderSupport();
 
   useFocusEffect(() => {
     notificationPermission().then(setPermission, () => setPermission(null));
@@ -45,19 +52,55 @@ export default function NotificationsScreen() {
     if (granted) rescheduleReminders(db, settings).catch(() => {});
   }
 
+  async function sendTest() {
+    setTest('sending');
+    try {
+      await sendTestReminder();
+      setTest('sent');
+    } catch {
+      setTest('failed');
+    }
+  }
+
   return (
     <Screen>
       <Group>
-        {Platform.OS === 'web' ? (
-          <Row title="Reminders run in the iPhone and iPad app" />
+        {support === 'install' ? (
+          <Row
+            title="Add Episodic to your Home Screen"
+            subtitle={
+              <Txt variant="footnote" color="textSecondary">
+                On iPhone and iPad, reminders work in the Home Screen version: tap Share, then Add to Home Screen, and open it from there.
+              </Txt>
+            }
+          />
+        ) : support === 'unsupported' ? (
+          <Row title="This browser can't show reminders" subtitle="Try Chrome, Edge, Firefox or Safari." />
         ) : permission === 'granted' ? (
-          <Row title="Allowed" subtitle="Change this in iOS Settings." />
+          <Row
+            title="Allowed"
+            subtitle={`Change this in ${SYSTEM_SETTINGS}.`}
+            right={<Button small variant="secondary" title="Send a test" onPress={sendTest} loading={test === 'sending'} />}
+          />
         ) : permission === 'denied' ? (
-          <Row title="Notifications are off" subtitle="Turn them on in iOS Settings." onPress={() => Linking.openSettings()} chevron />
+          Platform.OS === 'web' ? (
+            <Row
+              title="Notifications are blocked"
+              subtitle={
+                <Txt variant="footnote" color="textSecondary">
+                  Allow them for this site in {SYSTEM_SETTINGS}, then come back.
+                </Txt>
+              }
+            />
+          ) : (
+            <Row title="Notifications are off" subtitle={`Turn them on in ${SYSTEM_SETTINGS}.`} onPress={() => Linking.openSettings()} chevron />
+          )
         ) : (
           <Row title="Not allowed yet" right={<Button small title="Allow" onPress={allow} />} />
         )}
       </Group>
+      {test === 'sent' ? <Notice text="Sent. It should appear in a few seconds." /> : null}
+      {test === 'failed' ? <Notice text="Couldn't send the test. Check your connection and try again." tone="error" /> : null}
 
       <Section title="Daily digest" footer="One notification a day lists everything out that day.">
         <View style={styles.times}>

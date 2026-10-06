@@ -1,15 +1,13 @@
 import * as Notifications from 'expo-notifications';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { addDays, toDateString } from '@/core/dates';
-import { HORIZON_DAYS, episodeRelease, movieRelease, planDigests, wanted, type ReleaseItem } from '@/core/digest';
-import { upcomingEpisodes, upcomingMovies } from '@/data/cache';
-
+import { planReminders, TEST_REMINDER } from './reminder-plan';
 import type { Settings } from './settings';
 
 /**
  * Free reminders run entirely on the device: the app plans one digest per day
  * from cached air dates and schedules local notifications. No server, no push token.
+ * Browsers can't do that, so the web uses push instead: see reminders.web.ts.
  */
 
 export function configureNotificationHandler(): void {
@@ -24,6 +22,13 @@ export function configureNotificationHandler(): void {
 }
 
 export type PermissionState = 'granted' | 'denied' | 'undetermined';
+
+/** Whether reminders can work here: 'install' means only once the web app is on the Home Screen. */
+export type ReminderSupport = 'supported' | 'install' | 'unsupported';
+
+export function reminderSupport(): ReminderSupport {
+  return 'supported';
+}
 
 export async function notificationPermission(): Promise<PermissionState> {
   const settings = await Notifications.getPermissionsAsync();
@@ -41,23 +46,10 @@ export async function ensureNotificationPermission(): Promise<boolean> {
   return result.granted;
 }
 
-/** Everything coming up for titles with reminders on, before the person's filters. */
-export async function releaseItems(db: SQLiteDatabase, from: string, to: string): Promise<ReleaseItem[]> {
-  const episodes = await upcomingEpisodes(db, from, to);
-  const movies = await upcomingMovies(db, from, to);
-  return [
-    ...episodes.filter((e) => e.remind).flatMap((e) => episodeRelease(e.showName, e) ?? []),
-    ...movies.filter((m) => m.remind && m.kind === 'digital').map((m) => movieRelease(m.tmdbId, m.name, m.date)),
-  ];
-}
-
 /** Replaces all scheduled reminders with a fresh plan. Returns how many were scheduled. */
 export async function rescheduleReminders(db: SQLiteDatabase, settings: Settings): Promise<number> {
   if ((await notificationPermission()) !== 'granted') return 0;
-  const now = new Date();
-  const today = toDateString(now);
-  const items = (await releaseItems(db, today, addDays(today, HORIZON_DAYS))).filter((i) => wanted(i, settings.reminders));
-  const plans = planDigests(items, { now, hour: settings.digestHour, minute: settings.digestMinute });
+  const plans = await planReminders(db, settings);
 
   await Notifications.cancelAllScheduledNotificationsAsync();
   for (const plan of plans) {
@@ -68,4 +60,12 @@ export async function rescheduleReminders(db: SQLiteDatabase, settings: Settings
     });
   }
   return plans.length;
+}
+
+/** Shows the sample notification in a couple of seconds. */
+export async function sendTestReminder(): Promise<void> {
+  await Notifications.scheduleNotificationAsync({
+    content: TEST_REMINDER,
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 2 },
+  });
 }

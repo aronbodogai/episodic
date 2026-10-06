@@ -17,6 +17,7 @@ iPhone app built with Expo SDK 57 (React Native, TypeScript, Expo Router). Show 
 | Accounts and Plus | `supabase/` | Optional accounts: email and password, Google, or Sign in with Apple. Free accounts are one auth row; library tables are Plus-only |
 | Website | `site/` (Cloudflare static files) | episodic.aroncreates.com: home page, privacy policy, support, and the page sign-in links land on |
 | Web app | `dist/` from `npm run build:web`, hosted by `site/app.wrangler.jsonc` | app.episodic.aroncreates.com: the same app in a browser, with its library stored in that browser |
+| Web reminders | `worker/src/push.ts` (Cloudflare Worker and D1) | push.episodic.aroncreates.com: delivers the web app's reminders, which the browser encrypts before upload |
 
 ### Free and Plus
 
@@ -128,7 +129,7 @@ That creates the `episodic-site` Worker and attaches `episodic.aroncreates.com` 
 
 ## Web app
 
-The app also runs in the browser at https://app.episodic.aroncreates.com. Its library lives in that browser, separate from the iPhone app, and backup files move it across. Reminders and nearby sync are only in the iPhone and iPad app.
+The app also runs in the browser at https://app.episodic.aroncreates.com. Its library lives in that browser, separate from the iPhone app, and backup files move it across. Nearby sync is only in the iPhone and iPad app, and reminders arrive by web push (see below).
 
 ```bash
 cd site
@@ -146,6 +147,31 @@ npm run deploy:app
 - SQLite runs in the browser and needs SharedArrayBuffer, which needs the two Cross-Origin headers in `public/_headers`. The Content-Security-Policy there allows TMDB and the Supabase project: update it if either changes, and add the Worker's address once `EXPO_PUBLIC_API_URL` is set.
 - Sign-in comes back to `https://app.episodic.aroncreates.com/auth/callback`, which is one of Supabase's redirect URLs.
 - Checked in Chromium. Safari hasn't been tried yet.
+
+### Reminders in the browser
+
+A page can't show a notification at a set time while it's closed, so the web app sends its reminders through a second Worker, `episodic-push` (`worker/src/push.ts`, configured in `worker/push.wrangler.jsonc`):
+
+- The app plans digests the same way as the iPhone app (`src/services/reminder-plan.ts`). It encrypts each one for its own push subscription (`src/core/push-crypto.ts`, RFC 8291) and uploads them with `PUT /schedule`. The server stores push addresses, delivery times and ciphertext it can't read in the `episodic-push` D1 database.
+- A cron trigger sends what's due every 5 minutes, signed with the server's VAPID key. Delivered reminders are deleted, and so are reminders more than 12 hours late and browsers with nothing left to deliver.
+- `public/push-sw.js` shows the notification. `public/manifest.webmanifest` makes the web app installable, which iPhone and iPad require before they allow push.
+- Settings → Notifications has Send a test, which goes through the whole chain right away.
+- `EXPO_PUBLIC_PUSH_URL` points the app at the server, and `connect-src` in `public/_headers` allows it.
+
+One-time setup, already done for push.episodic.aroncreates.com: create the database and put its id in `worker/push.wrangler.jsonc`, then create the tables, deploy, and store a VAPID key (a P-256 private key as a JWK) as a secret.
+
+```bash
+cd worker
+npx wrangler d1 create episodic-push
+npm run migrate:push
+npm run deploy:push
+```
+
+```bash
+node -e "crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']).then((k) => crypto.subtle.exportKey('jwk', k.privateKey)).then((jwk) => process.stdout.write(JSON.stringify(jwk)))" | npx wrangler secret put VAPID_PRIVATE_KEY --config push.wrangler.jsonc
+```
+
+A new VAPID key makes every browser subscribe again the next time the web app opens, and reminders stop until then. `npm run dev:push` runs the server locally.
 
 ## Accounts (optional, Supabase)
 
