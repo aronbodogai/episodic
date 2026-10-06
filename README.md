@@ -16,6 +16,7 @@ iPhone app built with Expo SDK 57 (React Native, TypeScript, Expo Router). Show 
 | Feedback | `worker/` (Cloudflare Worker) | Turns in-app reports into GitHub issues; also serves a rotatable TMDB token |
 | Accounts and Plus | `supabase/` | Optional accounts: email and password, Google, or Sign in with Apple. Free accounts are one auth row; library tables are Plus-only |
 | Website | `site/` (Cloudflare static files) | episodic.aroncreates.com: home page, privacy policy, support, and the page sign-in links land on |
+| Web app | `dist/` from `npm run build:web`, hosted by `site/app.wrangler.jsonc` | app.episodic.aroncreates.com: the same app in a browser, with its library stored in that browser |
 
 ### Free and Plus
 
@@ -125,6 +126,26 @@ That creates the `episodic-site` Worker and attaches `episodic.aroncreates.com` 
 - It says sign-in security logs are kept for up to 7 days. Make that true by turning off "Write audit logs to the database" in Supabase under Authentication → Audit Logs. Otherwise Supabase also keeps those records, with IP addresses, in the database indefinitely, even after an account is deleted. The CLI config has no setting for this.
 - The app links to the privacy policy and support page from About & credits, through `EXPO_PUBLIC_PRIVACY_URL` and `EXPO_PUBLIC_SUPPORT_URL`.
 
+## Web app
+
+The app also runs in the browser at https://app.episodic.aroncreates.com. Its library lives in that browser, separate from the iPhone app, and backup files move it across. Reminders and nearby sync are only in the iPhone and iPad app.
+
+```bash
+cd site
+npm run dev:app
+```
+
+That exports the web build into `dist/` (`npm run build:web` in the repo root) and serves it on http://localhost:8791 with the production headers from `public/_headers`. Expo copies `public/` into the export. To publish:
+
+```bash
+npm run deploy:app
+```
+
+- The build bakes in the `EXPO_PUBLIC_` values from `.env`. Anyone can read them in the page source, including the TMDB token.
+- SQLite runs in the browser and needs SharedArrayBuffer, which needs the two Cross-Origin headers in `public/_headers`. The Content-Security-Policy there allows TMDB and the Supabase project: update it if either changes, and add the Worker's address once `EXPO_PUBLIC_API_URL` is set.
+- Sign-in comes back to `https://app.episodic.aroncreates.com/auth/callback`, which is one of Supabase's redirect URLs.
+- Checked in Chromium. Safari hasn't been tried yet.
+
 ## Accounts (optional, Supabase)
 
 People can sign in with email and password, Google, or Apple. The app asks the project which providers are on (`/auth/v1/settings`) and hides the buttons for the rest, so you can turn them on one at a time.
@@ -150,7 +171,7 @@ npx supabase config push
 `config push` shows a diff per service and asks before changing anything. Secrets come from `.env` (gitignored) through `env(...)` in the config.
 
 1. **App keys:** the project URL and publishable key are in `.env`. For EAS builds, add them as EAS environment variables too, because `.env` files are gitignored and don't upload.
-2. **URLs** (`[auth]`): the site URL is `https://episodic.aroncreates.com`. Redirect URLs are `episodic://auth/callback`, `https://episodic.aroncreates.com/auth/callback`, and for development `http://localhost:*/**` (web, any port) and `exp://localhost:*/--/**` (Expo Go). Remove the development ones before launch. Supabase rejects redirect URLs with an IP host, even listed exactly, so in Expo Go the app sends Google's redirect to `exp://localhost:…` instead of the dev machine's address; the browser sheet only checks the `exp` scheme. Email links can't use that trick, so in Expo Go they land on the site URL, where the website tells people what to do next.
+2. **URLs** (`[auth]`): the site URL is `https://episodic.aroncreates.com`. Redirect URLs are `episodic://auth/callback`, `https://app.episodic.aroncreates.com/auth/callback` (the web app), `https://episodic.aroncreates.com/auth/callback`, and for development `http://localhost:*/**` (web, any port) and `exp://localhost:*/--/**` (Expo Go). Remove the development ones before launch. Supabase rejects redirect URLs with an IP host, even listed exactly, so in Expo Go the app sends Google's redirect to `exp://localhost:…` instead of the dev machine's address; the browser sheet only checks the `exp` scheme. Email links can't use that trick, so in Expo Go they land on the site URL, where the website tells people what to do next.
 3. **Email and password** (`[auth.email]`): confirmation is required, the minimum password length is 8 (the same as the app), and there are 60 seconds between emails.
    - Free projects can't change email templates while they use Supabase's built-in sender. Until custom SMTP is set up, the emails contain Supabase's default link. The app accepts it: the link comes back to `/auth/callback`, which finishes sign-up or opens the new-password screen. It only works when the link is opened on the device or browser that asked for it; otherwise the person confirms, then signs in.
    - The built-in sender only delivers to your own Supabase team's addresses, at 2 emails an hour. Before anyone else signs up, add an SMTP provider (for example Resend, Amazon SES or Postmark) under `[auth.email.smtp]`, uncomment the two `[auth.email.template.*]` sections, and push. The emails then carry the code from `supabase/templates/`, which the app asks for. The templates say codes expire in an hour, the default.

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { plural } from '@/components/format';
+import { onThisDevice, plural } from '@/components/format';
 import { Badge, Group, Row, Screen, Section, Txt } from '@/components/ui';
 import { PLUS_ENABLED } from '@/services/config';
 import { useLibraryQuery } from '@/state/app-state';
@@ -28,7 +28,7 @@ export default function SyncScreen() {
 
   return (
     <Screen>
-      <Txt color="textSecondary">Your library is on this iPhone. Choose how it reaches your other devices.</Txt>
+      <Txt color="textSecondary">Your library is {onThisDevice}. Choose how it reaches your other devices.</Txt>
       <Section>
         <Group>
           <Row

@@ -162,11 +162,13 @@ site_url = "https://episodic.aroncreates.com"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # URLs that auth providers are permitted to redirect to post authentication. The app uses
-# episodic://auth/callback (iPhone) and /auth/callback (web). The rest are for development;
-# remove them before launch. Supabase rejects redirect URLs with an IP host, even listed
-# exactly, so Expo Go's Google sign-in returns through exp://localhost (see oauthRedirectUrl).
+# episodic://auth/callback (iPhone) and /auth/callback on the web app. The website's
+# /auth/callback catches links that can't go back to the app. The localhost ones are for
+# development; remove them before launch. Supabase rejects redirect URLs with an IP host, even
+# listed exactly, so Expo Go's Google sign-in returns through exp://localhost (see oauthRedirectUrl).
 additional_redirect_urls = [
   "episodic://auth/callback",
+  "https://app.episodic.aroncreates.com/auth/callback",
   "https://episodic.aroncreates.com/auth/callback",
   "http://localhost:*/**",
   "exp://localhost:*/--/**",
