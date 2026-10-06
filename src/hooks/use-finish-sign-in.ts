@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 
 import type { Account } from '@/services/auth';
+import { checkPlus } from '@/services/cloud-sync';
 import { useAppState } from '@/state/app-state';
 
 /**
@@ -8,9 +9,11 @@ import { useAppState } from '@/state/app-state';
  * continues to onboarding on first launch, or back to where sign-in started.
  */
 export function useFinishSignIn(): (account: Account) => void {
-  const { settings, setAccount } = useAppState();
+  const { settings, setAccount, setPlus } = useAppState();
   return (account) => {
     setAccount(account);
+    // Plus starts cloud sync, which merges this device's library into the account's.
+    checkPlus(account).then(setPlus, () => {});
     if (router.canDismiss()) {
       router.dismissAll();
       if (!settings.onboarded) router.replace('/onboarding');

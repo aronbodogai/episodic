@@ -23,20 +23,40 @@ An app for iPhone, iPad and Android, plus a web version, built with Expo SDK 57 
 
 - **Guest:** nothing stored in Supabase.
 - **Free account:** one row in `auth.users`. The app never refreshes the session in the background, because every refresh counts as a monthly active user.
-- **Plus (not built yet):** cloud sync, the web app and server alerts. The database already refuses library writes unless an active entitlement exists (`public.is_plus()` in the migration).
+- **Plus:** cloud sync, which also gives the web app the same library (see Cloud sync below). There's no payment yet: Plus is switched on by hand in Supabase. Server alerts and the calendar feed aren't built. The database refuses library reads and writes unless an active entitlement exists (`public.is_plus()`).
 
-The app hides Plus (the Plans screen, PLUS badges, cloud sync and the calendar feed) unless `EXPO_PUBLIC_PLUS=1`, so App Store builds don't advertise something they can't sell.
+The app hides Plus (the Plans screen, PLUS badges and the calendar feed) unless `EXPO_PUBLIC_PLUS=1`, so App Store builds don't advertise something they can't sell. Accounts that have Plus always see cloud sync.
 
 Charging for Plus makes the app commercial under TMDB's terms. Get a TMDB commercial license before launching it.
 
 ### Sync rules
 
-Nearby sync, backup import and (later) cloud sync use the same merge in `src/core/merge.ts`:
+Nearby sync, backup import and cloud sync use the same merge in `src/core/merge.ts`:
 
 - Every record has an `updatedAt`. The newest one wins, and ties are broken on content so both devices reach the same result.
 - Removing a title or unwatching an episode leaves a tombstone, so an old device can't bring it back.
 - Nearby sync sends the whole library as a backup file in chunks. Libraries are small (a few hundred KB), so there are no deltas yet.
 - Both people confirm a 4-digit code before anything is exchanged.
+
+### Cloud sync (Plus)
+
+The library still lives on each device. A Plus account also keeps a copy in Supabase (`public.tracked` and `public.watched_episodes`) that every device signed in to it syncs with: the iPhone and Android apps and the web app.
+
+- Every local change marks the record unsynced (`synced = 0` in SQLite). A sync round (`src/services/cloud-sync.ts`) pushes those records with `public.sync_push()`, which keeps a record only if it isn't older than what the server has. It then pulls everything the server changed since the last pull (`synced_at`, the server's clock, re-reading 5 minutes back to catch late writes), and keeps whichever version is newer with the merge rules above (`src/core/cloud.ts`).
+- Records that came from the cloud never overwrite a change made on the device while the round was running.
+- `src/components/cloud-sync.tsx` runs a round on launch, when the app comes back to the foreground, 2 seconds after each change, and every minute while the app is open. Settings → Sync shows the status and has Sync now.
+- Signing in to a Plus account on a device merges that device's library into the account's. Signing out stops syncing and keeps the library on the device.
+- Plus accounts refresh their session to sync, so each one counts as a monthly active user. Free accounts still never refresh in the background.
+
+Turn Plus on for an account in the Supabase SQL editor:
+
+```sql
+insert into public.entitlements (user_id, plan, expires_at, source)
+select id, 'plus', '2100-01-01', 'manual' from auth.users where email = 'someone@example.com'
+on conflict (user_id) do update set expires_at = excluded.expires_at, source = 'manual';
+```
+
+To switch it off, delete that row. The app notices on the next sync, or when someone opens Settings → Sync.
 
 ## Setup
 
@@ -281,7 +301,7 @@ The fake Supabase keeps users in memory and doesn't send email. To read a sign-u
 curl http://localhost:54321/_mail
 ```
 
-"Continue with Google" opens a fake account chooser on the mock instead of Google.
+"Continue with Google" opens a fake account chooser on the mock instead of Google. Every mock account has Plus, except emails starting with `free`, so two browser profiles signed in to the same address sync through the mock.
 
 What the web build can't cover: nearby sync, notifications, Sign in with Apple, the iPhone browser sheet for Google and the native file share sheet. Some status menus use native alerts, which do nothing on the web, so those need a device.
 
@@ -302,7 +322,7 @@ What the web build can't cover: nearby sync, notifications, Sign in with Apple, 
 
 ## Not built yet
 
-- Plus: in-app purchase, cloud sync engine, web app with the cloud library, server alerts for announcements, calendar feed.
+- Plus: in-app purchase, server alerts for announcements, calendar feed.
 - Exact episode air times (TVmaze). TMDB only has dates, so a US evening episode can appear a day early in Europe.
 - Shake to report a bug, and a home screen widget.
 

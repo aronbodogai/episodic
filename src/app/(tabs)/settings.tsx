@@ -9,7 +9,7 @@ import { regionName } from '@/services/settings';
 import { useAppState } from '@/state/app-state';
 
 export default function SettingsScreen() {
-  const { settings, account } = useAppState();
+  const { settings, account, plus } = useAppState();
 
   return (
     <Screen title="Settings">
@@ -38,7 +38,7 @@ export default function SettingsScreen() {
 
       <Section>
         <Group>
-          <Row title="Sync" value="Nearby" onPress={() => router.push('/sync')} chevron />
+          <Row title="Sync" value={plus ? 'Cloud' : 'Nearby'} onPress={() => router.push('/sync')} chevron />
         </Group>
       </Section>
 

@@ -2,6 +2,7 @@ import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { createContext, useContext, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 
 import { loadAccount, type Account } from '@/services/auth';
+import { cachedPlus } from '@/services/cloud-sync';
 import { loadSettings, saveSettings, type Settings } from '@/services/settings';
 
 interface AppState {
@@ -12,6 +13,9 @@ interface AppState {
   libraryChanged: () => void;
   account: Account | null;
   setAccount: (account: Account | null) => void;
+  /** The account has Plus (cloud sync), as last checked with Supabase. */
+  plus: boolean;
+  setPlus: (plus: boolean) => void;
 }
 
 const AppStateContext = createContext<AppState | null>(null);
@@ -20,6 +24,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState(loadSettings);
   const [libraryVersion, setLibraryVersion] = useState(0);
   const [account, setAccount] = useState(loadAccount);
+  const [plus, setPlus] = useState(() => cachedPlus(loadAccount()));
 
   const value: AppState = {
     settings,
@@ -32,7 +37,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     libraryVersion,
     libraryChanged: () => setLibraryVersion((v) => v + 1),
     account,
-    setAccount,
+    setAccount: (next) => {
+      setAccount(next);
+      setPlus(cachedPlus(next));
+    },
+    plus,
+    setPlus,
   };
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
 }

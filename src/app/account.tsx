@@ -7,11 +7,12 @@ import { goBack } from '@/components/nav';
 import { providerLabel } from '@/components/sign-in-options';
 import { Button, Group, Notice, Row, Screen, Section } from '@/components/ui';
 import { deleteAccount, signOut } from '@/services/auth';
+import { forgetCloudSync } from '@/services/cloud-sync';
 import { PLUS_ENABLED } from '@/services/config';
 import { useAppState } from '@/state/app-state';
 
 export default function AccountScreen() {
-  const { account, setAccount } = useAppState();
+  const { account, setAccount, plus } = useAppState();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,6 +30,7 @@ export default function AccountScreen() {
     if (!(await confirmAction('Sign out?', `Your library stays ${onThisDevice}.`, 'Sign out'))) return;
     setBusy(true);
     await signOut().catch(() => {});
+    forgetCloudSync();
     setAccount(null);
     goBack('/settings');
   }
@@ -45,6 +47,7 @@ export default function AccountScreen() {
     setError(null);
     try {
       await deleteAccount();
+      forgetCloudSync();
       setAccount(null);
       goBack('/settings');
     } catch (e) {
@@ -58,7 +61,11 @@ export default function AccountScreen() {
       <Section>
         <Group>
           <Row title={email ?? 'Apple account'} subtitle={providerLabel(account.provider)} />
-          {PLUS_ENABLED ? <Row title="Plan" value="Free" onPress={() => router.push('/plans')} chevron /> : null}
+          {plus ? (
+            <Row title="Plan" value="Plus" onPress={() => router.push('/sync')} chevron />
+          ) : PLUS_ENABLED ? (
+            <Row title="Plan" value="Free" onPress={() => router.push('/plans')} chevron />
+          ) : null}
         </Group>
       </Section>
 

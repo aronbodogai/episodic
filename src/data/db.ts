@@ -3,11 +3,12 @@ import { Platform } from 'react-native';
 
 /**
  * The library lives on the device. Free accounts never send it anywhere;
- * nearby sync and backup files move it between devices.
+ * nearby sync and backup files move it between devices. With Plus, cloud sync
+ * (src/services/cloud-sync.ts) also keeps a copy in the account.
  */
 
 export const DATABASE_NAME = 'episodic.db';
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -96,6 +97,17 @@ CREATE TABLE movie_cache (
 );
 `);
     version = 1;
+  }
+
+  if (version === 1) {
+    // Cloud sync pushes the records that changed since they last matched the server.
+    await db.execAsync(`
+ALTER TABLE titles ADD COLUMN synced INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE watched ADD COLUMN synced INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX titles_unsynced ON titles (synced) WHERE synced = 0;
+CREATE INDEX watched_unsynced ON watched (synced) WHERE synced = 0;
+`);
+    version = 2;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

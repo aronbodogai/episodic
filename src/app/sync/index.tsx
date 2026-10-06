@@ -1,10 +1,14 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useSyncExternalStore } from 'react';
 import { Platform, View } from 'react-native';
 
-import { onThisDevice, plural } from '@/components/format';
-import { Badge, Group, Row, Screen, Section, Txt } from '@/components/ui';
+import { formatDay, formatTime, onThisDevice, plural } from '@/components/format';
+import { Badge, Button, Group, Row, Screen, Section, Txt } from '@/components/ui';
+import { toDateString } from '@/core/dates';
+import { checkPlus, isNotPlus, subscribeSyncStatus, syncNow, syncStatus, type SyncStatus } from '@/services/cloud-sync';
 import { PLUS_ENABLED } from '@/services/config';
-import { useLibraryQuery } from '@/state/app-state';
+import { useAppState, useLibraryQuery } from '@/state/app-state';
 
 function Title({ text, badge }: { text: string; badge?: string }) {
   return (
@@ -15,9 +19,28 @@ function Title({ text, badge }: { text: string; badge?: string }) {
   );
 }
 
+function describeSync(status: SyncStatus): string {
+  if (status.syncing) return 'Syncing…';
+  if (status.error) return `Couldn't sync, trying again soon. ${status.error}`;
+  if (!status.lastSyncedAt) return 'Not synced yet.';
+  const at = new Date(status.lastSyncedAt);
+  const today = toDateString(new Date());
+  const day = formatDay(toDateString(at), today);
+  return `Up to date. Synced ${day === 'Today' ? '' : `${day} `}at ${formatTime(at.getHours(), at.getMinutes())}.`;
+}
+
 export default function SyncScreen() {
-  const { data } = useLibraryQuery(async (db) => {
-    const row = await db.getFirstAsync<{ shows: number; movies: number; episodes: number }>(
+  const db = useSQLiteContext();
+  const { account, plus, setPlus, libraryChanged } = useAppState();
+  const status = useSyncExternalStore(subscribeSyncStatus, syncStatus);
+
+  // Plus is switched on in Supabase, so look again each time someone comes here.
+  useFocusEffect(() => {
+    if (account) checkPlus(account).then(setPlus, () => {});
+  });
+
+  const { data } = useLibraryQuery(async (database) => {
+    const row = await database.getFirstAsync<{ shows: number; movies: number; episodes: number }>(
       `SELECT
          (SELECT COUNT(*) FROM titles WHERE deleted = 0 AND type = 'tv') AS shows,
          (SELECT COUNT(*) FROM titles WHERE deleted = 0 AND type = 'movie') AS movies,
@@ -26,19 +49,41 @@ export default function SyncScreen() {
     return row ?? { shows: 0, movies: 0, episodes: 0 };
   });
 
+  function syncTap() {
+    if (!account) return;
+    syncNow(db, account, libraryChanged).catch((error: unknown) => {
+      if (isNotPlus(error)) setPlus(false);
+    });
+  }
+
   return (
     <Screen>
-      <Txt color="textSecondary">Your library is {onThisDevice}. Choose how it reaches your other devices.</Txt>
+      <Txt color="textSecondary">
+        {plus
+          ? `Your library is ${onThisDevice} and in your account, so every device you sign in on has it.`
+          : `Your library is ${onThisDevice}. Choose how it reaches your other devices.`}
+      </Txt>
       <Section>
         <Group>
+          {plus ? (
+            <Row
+              title={<Title text="Cloud sync" badge="PLUS" />}
+              subtitle={
+                <Txt variant="footnote" color={status.error ? 'danger' : 'textSecondary'}>
+                  {describeSync(status)}
+                </Txt>
+              }
+              right={<Button small variant="secondary" title="Sync now" onPress={syncTap} loading={status.syncing} />}
+            />
+          ) : null}
           <Row
-            title={<Title text="Nearby sync" badge={PLUS_ENABLED ? 'FREE' : undefined} />}
+            title={<Title text="Nearby sync" badge={PLUS_ENABLED && !plus ? 'FREE' : undefined} />}
             subtitle={`${Platform.OS === 'android' ? 'Android phones and tablets' : 'iPhone and iPad'} over Bluetooth or Wi-Fi. No internet, no account.`}
             onPress={() => router.push('/sync/nearby')}
             chevron
             numberOfLines={2}
           />
-          {PLUS_ENABLED ? (
+          {PLUS_ENABLED && !plus ? (
             <Row
               title={<Title text="Cloud sync" badge="PLUS" />}
               subtitle="Automatic on every device, including the web."

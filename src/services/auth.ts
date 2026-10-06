@@ -77,6 +77,14 @@ function supabase(): SupabaseClient {
   return client;
 }
 
+/**
+ * The Supabase client for cloud sync. Requests through it refresh an expired session first,
+ * so only Plus accounts, which sync, use it after sign-in.
+ */
+export function cloudClient(): SupabaseClient {
+  return supabase();
+}
+
 function failure(error: AuthErrorLike): AuthFailure {
   return new AuthFailure(authErrorMessage(error), error.code);
 }

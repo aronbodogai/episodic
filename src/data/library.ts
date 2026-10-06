@@ -59,19 +59,37 @@ function toEpisode(r: WatchedRow): WatchedEpisode {
   };
 }
 
+// Every write marks the row unsynced (synced = 0), except records pulled from the cloud,
+// which arrive in step with it. Those only replace a row that hasn't changed since (updated_at).
 const UPSERT_TITLE = `
-INSERT INTO titles (type, tmdb_id, imdb_id, name, poster_path, year, state, remind, rating, watched_at, added_at, updated_at, deleted)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO titles (type, tmdb_id, imdb_id, name, poster_path, year, state, remind, rating, watched_at, added_at, updated_at, deleted, synced)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
 ON CONFLICT (type, tmdb_id) DO UPDATE SET
   imdb_id = excluded.imdb_id, name = excluded.name, poster_path = excluded.poster_path, year = excluded.year,
   state = excluded.state, remind = excluded.remind, rating = excluded.rating, watched_at = excluded.watched_at,
-  added_at = excluded.added_at, updated_at = excluded.updated_at, deleted = excluded.deleted`;
+  added_at = excluded.added_at, updated_at = excluded.updated_at, deleted = excluded.deleted, synced = 0`;
 
 const UPSERT_WATCHED = `
-INSERT INTO watched (show_id, season, episode, watched_at, updated_at, deleted)
-VALUES (?, ?, ?, ?, ?, ?)
+INSERT INTO watched (show_id, season, episode, watched_at, updated_at, deleted, synced)
+VALUES (?, ?, ?, ?, ?, ?, 0)
 ON CONFLICT (show_id, season, episode) DO UPDATE SET
-  watched_at = excluded.watched_at, updated_at = excluded.updated_at, deleted = excluded.deleted`;
+  watched_at = excluded.watched_at, updated_at = excluded.updated_at, deleted = excluded.deleted, synced = 0`;
+
+const ADOPT_TITLE = `
+INSERT INTO titles (type, tmdb_id, imdb_id, name, poster_path, year, state, remind, rating, watched_at, added_at, updated_at, deleted, synced)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+ON CONFLICT (type, tmdb_id) DO UPDATE SET
+  imdb_id = excluded.imdb_id, name = excluded.name, poster_path = excluded.poster_path, year = excluded.year,
+  state = excluded.state, remind = excluded.remind, rating = excluded.rating, watched_at = excluded.watched_at,
+  added_at = excluded.added_at, updated_at = excluded.updated_at, deleted = excluded.deleted, synced = 1
+WHERE titles.updated_at <= excluded.updated_at`;
+
+const ADOPT_WATCHED = `
+INSERT INTO watched (show_id, season, episode, watched_at, updated_at, deleted, synced)
+VALUES (?, ?, ?, ?, ?, ?, 1)
+ON CONFLICT (show_id, season, episode) DO UPDATE SET
+  watched_at = excluded.watched_at, updated_at = excluded.updated_at, deleted = excluded.deleted, synced = 1
+WHERE watched.updated_at <= excluded.updated_at`;
 
 function titleParams(t: TrackedTitle) {
   return [
@@ -104,14 +122,42 @@ export async function loadLibrary(db: SQLiteDatabase): Promise<Library> {
   return { titles: titles.map(toTitle), episodes: episodes.map(toEpisode) };
 }
 
-/** Writes a merged library in one transaction. */
-export async function writeLibrary(db: SQLiteDatabase, library: Library): Promise<void> {
+/**
+ * Writes a merged library in one transaction. `fromCloud` is for records a cloud pull brought:
+ * they count as synced, and never replace a change made here since the pull started.
+ */
+export async function writeLibrary(db: SQLiteDatabase, library: Library, options: { fromCloud?: boolean } = {}): Promise<void> {
   await inTransaction(db, async (txn) => {
-    const titleStmt = await txn.prepareAsync(UPSERT_TITLE);
-    const watchedStmt = await txn.prepareAsync(UPSERT_WATCHED);
+    const titleStmt = await txn.prepareAsync(options.fromCloud ? ADOPT_TITLE : UPSERT_TITLE);
+    const watchedStmt = await txn.prepareAsync(options.fromCloud ? ADOPT_WATCHED : UPSERT_WATCHED);
     try {
       for (const t of library.titles) await titleStmt.executeAsync(titleParams(t));
       for (const e of library.episodes) await watchedStmt.executeAsync(watchedParams(e));
+    } finally {
+      await titleStmt.finalizeAsync();
+      await watchedStmt.finalizeAsync();
+    }
+  });
+}
+
+/** Records changed since they last matched the cloud copy. */
+export async function unsyncedLibrary(db: SQLiteDatabase): Promise<Library> {
+  const titles = await db.getAllAsync<TitleRow>('SELECT * FROM titles WHERE synced = 0');
+  const episodes = await db.getAllAsync<WatchedRow>('SELECT * FROM watched WHERE synced = 0');
+  return { titles: titles.map(toTitle), episodes: episodes.map(toEpisode) };
+}
+
+/** Marks records as matching the cloud copy, unless they changed again in the meantime. */
+export async function markSynced(db: SQLiteDatabase, library: Library): Promise<void> {
+  if (library.titles.length === 0 && library.episodes.length === 0) return;
+  await inTransaction(db, async (txn) => {
+    const titleStmt = await txn.prepareAsync('UPDATE titles SET synced = 1 WHERE type = ? AND tmdb_id = ? AND updated_at = ? AND synced = 0');
+    const watchedStmt = await txn.prepareAsync(
+      'UPDATE watched SET synced = 1 WHERE show_id = ? AND season = ? AND episode = ? AND updated_at = ? AND synced = 0',
+    );
+    try {
+      for (const t of library.titles) await titleStmt.executeAsync([t.type, t.tmdbId, t.updatedAt]);
+      for (const e of library.episodes) await watchedStmt.executeAsync([e.showId, e.season, e.episode, e.updatedAt]);
     } finally {
       await titleStmt.finalizeAsync();
       await watchedStmt.finalizeAsync();

@@ -11,6 +11,7 @@ import { SQLiteProvider } from 'expo-sqlite';
 import { Platform, useColorScheme } from 'react-native';
 
 import { Bootstrap } from '@/components/bootstrap';
+import { CloudSync } from '@/components/cloud-sync';
 import { DatabaseGate } from '@/components/database-gate';
 import { DatabaseInUse, isDatabaseInUse } from '@/components/database-in-use';
 import { Colors } from '@/constants/theme';
@@ -44,6 +45,7 @@ export default function RootLayout() {
         <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDb}>
           <AppStateProvider>
             <Bootstrap />
+            <CloudSync />
             <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />

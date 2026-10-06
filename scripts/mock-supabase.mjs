@@ -2,6 +2,8 @@
 // It covers only the calls the app makes. Users live in memory and reset on restart.
 // "Emails" are printed here and listed at GET http://localhost:54321/_mail.
 // "Continue with Google" lands on a fake account chooser instead of Google.
+// Cloud sync (Plus): every account has Plus except emails starting with "free". The cloud
+// library keeps the same newest-change-wins rule as public.sync_push in supabase/migrations.
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 
@@ -15,6 +17,8 @@ const refreshTokens = new Map(); // token -> email
 const oauthFlows = new Map(); // state -> { redirectTo, challenge, method }
 const authCodes = new Map(); // code -> { email, challenge, method }
 const mail = [];
+const cloud = new Map(); // user id -> { tracked: Map, watched_episodes: Map }
+let lastStamp = 0;
 
 const now = () => new Date().toISOString();
 const b64url = (value) => Buffer.from(value).toString('base64url');
@@ -67,6 +71,41 @@ function publicUser(user) {
     updated_at: now(),
     is_anonymous: false,
   };
+}
+
+const isPlus = (user) => !!user && !user.email.startsWith('free');
+
+function cloudOf(user) {
+  if (!cloud.has(user.id)) cloud.set(user.id, { tracked: new Map(), watched_episodes: new Map() });
+  return cloud.get(user.id);
+}
+
+/** Like Postgres: a server timestamp for every write, always later than the one before. */
+function stamp() {
+  lastStamp = Math.max(Date.now(), lastStamp + 1);
+  return new Date(lastStamp).toISOString().replace('Z', '+00:00');
+}
+
+const KEYS = { tracked: ['type', 'tmdb_id'], watched_episodes: ['show_id', 'season', 'episode'] };
+
+function pushRows(table, store, rows) {
+  for (const row of rows ?? []) {
+    const key = KEYS[table].map((k) => row[k]).join(':');
+    const existing = store.get(key);
+    if (!existing || Date.parse(row.updated_at) >= Date.parse(existing.updated_at)) store.set(key, { ...row, synced_at: stamp() });
+  }
+}
+
+/** GET /rest/v1/<table>?synced_at=gt.…&order=…&offset=…&limit=…, limited to the caller's rows like RLS. */
+function readTable(table, user, query) {
+  if (!isPlus(user)) return [200, []];
+  const since = /^gt\.(.+)$/.exec(query.get('synced_at') ?? '')?.[1];
+  const rows = [...cloudOf(user)[table].values()]
+    .filter((r) => !since || Date.parse(r.synced_at) > Date.parse(since))
+    .sort((a, b) => Date.parse(a.synced_at) - Date.parse(b.synced_at) || KEYS[table].reduce((d, k) => d || (a[k] > b[k] ? 1 : a[k] < b[k] ? -1 : 0), 0));
+  const offset = Number(query.get('offset') ?? 0);
+  const limit = Number(query.get('limit') ?? rows.length);
+  return [200, rows.slice(offset, offset + limit)];
 }
 
 function session(user) {
@@ -265,6 +304,20 @@ const routes = {
     users.delete(user.email);
     return [204, null];
   },
+
+  'POST /rest/v1/rpc/is_plus': ({ user }) => (user ? [200, isPlus(user)] : [401, { message: 'Not signed in' }]),
+
+  'POST /rest/v1/rpc/sync_push': ({ user, body }) => {
+    if (!user) return [401, { message: 'Not signed in' }];
+    if (!isPlus(user)) return [403, { code: '42501', message: 'new row violates row-level security policy for table "tracked"' }];
+    const store = cloudOf(user);
+    pushRows('tracked', store.tracked, body.titles);
+    pushRows('watched_episodes', store.watched_episodes, body.episodes);
+    return [204, null];
+  },
+
+  'GET /rest/v1/tracked': ({ user, query }) => (user ? readTable('tracked', user, query) : [401, { message: 'Not signed in' }]),
+  'GET /rest/v1/watched_episodes': ({ user, query }) => (user ? readTable('watched_episodes', user, query) : [401, { message: 'Not signed in' }]),
 
   'GET /_mail': () => [200, mail],
 };
