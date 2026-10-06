@@ -7,7 +7,10 @@
     "deploy": "wrangler deploy",
     "types": "wrangler types --include-runtime=false",
     "typecheck": "tsc --noEmit",
-    "test": "node --test \"test/*.test.ts\""
+    "test": "node --test \"test/*.test.ts\"",
+    "dev:push": "wrangler dev --config push.wrangler.jsonc --test-scheduled",
+    "migrate:push": "wrangler d1 migrations apply episodic-push --remote --config push.wrangler.jsonc",
+    "deploy:push": "wrangler deploy --config push.wrangler.jsonc"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261004.1",
