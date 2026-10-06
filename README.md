@@ -303,7 +303,7 @@ curl http://localhost:54321/_mail
 
 "Continue with Google" opens a fake account chooser on the mock instead of Google. Every mock account has Plus, except emails starting with `free`, so two browser profiles signed in to the same address sync through the mock.
 
-What the web build can't cover: nearby sync, notifications, Sign in with Apple, the iPhone browser sheet for Google and the native file share sheet. Some status menus use native alerts, which do nothing on the web, so those need a device.
+What the web build can't cover: nearby sync, notifications, Sign in with Apple, the iPhone browser sheet for Google and the native file share sheet. Menus and confirmations use native alerts on phones and draw their own dialog on the web (`src/components/menu.web.tsx`).
 
 ## Before the App Store
 

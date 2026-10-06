@@ -1,8 +1,9 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { plural } from '@/components/format';
+import { showMenu } from '@/components/menu';
 import { goBack } from '@/components/nav';
 import { Button, Group, Notice, Pill, Row, Screen, Section, Segmented, Txt } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -38,7 +39,7 @@ export default function ImportScreen() {
   }
 
   function pickCandidate(index: number, options: MatchCandidate[]) {
-    Alert.alert('Which one?', undefined, [
+    showMenu('Which one?', undefined, [
       ...options.map((o) => ({
         text: `${o.title}${o.year ? ` (${o.year})` : ''}`,
         onPress: () => setChoices((c) => new Map(c).set(index, o)),
@@ -65,7 +66,7 @@ export default function ImportScreen() {
 
   function confirmImport() {
     if (preview?.kind === 'backup' && mode === 'replace') {
-      Alert.alert('Replace your library?', 'Titles and watched episodes that are not in the backup are removed from this device.', [
+      showMenu('Replace your library?', 'Titles and watched episodes that are not in the backup are removed from this device.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Replace', style: 'destructive', onPress: runImport },
       ]);

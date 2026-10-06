@@ -14,6 +14,7 @@ import { Bootstrap } from '@/components/bootstrap';
 import { CloudSync } from '@/components/cloud-sync';
 import { DatabaseGate } from '@/components/database-gate';
 import { DatabaseInUse, isDatabaseInUse } from '@/components/database-in-use';
+import { MenuHost } from '@/components/menu';
 import { Colors } from '@/constants/theme';
 import { DATABASE_NAME, migrateDb } from '@/data/db';
 import { PLUS_ENABLED } from '@/services/config';
@@ -46,6 +47,7 @@ export default function RootLayout() {
           <AppStateProvider>
             <Bootstrap />
             <CloudSync />
+            <MenuHost />
             <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />

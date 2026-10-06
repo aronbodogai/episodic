@@ -1,8 +1,8 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert } from 'react-native';
 
 import { formatDate } from '@/components/format';
+import { showMenu } from '@/components/menu';
 import { Button, CheckCircle, EmptyState, Group, Notice, Pill, Row, Screen, Txt } from '@/components/ui';
 import { normalizeDate, toDateString, yearOf } from '@/core/dates';
 import { episodesUpTo, isAired, seKey, showProgress } from '@/core/progress';
@@ -74,13 +74,13 @@ export default function SeasonScreen() {
       await ensureTracked();
       await actions.setWatched(tmdbId, list, value);
     } catch (e) {
-      Alert.alert("Couldn't update", e instanceof Error ? e.message : 'Try again.');
+      showMenu("Couldn't update", e instanceof Error ? e.message : 'Try again.');
     }
   }
 
   function markUpTo(e: CatalogEpisode) {
     const list = episodesUpTo(data?.all.length ? data.all : episodes, e.season, e.episode);
-    Alert.alert('Mark watched up to here?', `Marks ${list.length} episodes as watched.`, [
+    showMenu('Mark watched up to here?', `Marks ${list.length} episodes as watched.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Mark watched', onPress: () => mark(list, true) },
     ]);

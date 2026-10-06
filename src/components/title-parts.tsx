@@ -1,14 +1,15 @@
 import { Image } from 'expo-image';
-import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { TITLE_STATES, type MediaType, type TitleState } from '@/core/types';
 import { useTheme } from '@/hooks/use-theme';
-import { ensureNotificationPermission } from '@/services/reminders';
+import { ensureNotificationPermission, reminderSupport } from '@/services/reminders';
 import { logoUrl } from '@/tmdb/images';
 import type { TmdbProvider } from '@/tmdb/types';
 
 import { stateLabel } from './format';
+import { showMenu } from './menu';
 import { Icon, Poster, Txt } from './ui';
 
 export function TitleHeader({
@@ -70,7 +71,7 @@ export function Providers({ providers }: { providers: TmdbProvider[] }) {
 }
 
 export function chooseState(type: MediaType, current: TitleState, onPick: (state: TitleState) => void, onRemove: () => void) {
-  Alert.alert('Status', undefined, [
+  showMenu('Status', undefined, [
     ...TITLE_STATES.filter((s) => s !== current).map((s) => ({ text: stateLabel(s, type), onPress: () => onPick(s) })),
     { text: 'Remove from library', style: 'destructive' as const, onPress: onRemove },
     { text: 'Cancel', style: 'cancel' as const },
@@ -80,13 +81,21 @@ export function chooseState(type: MediaType, current: TitleState, onPick: (state
 /** Turning a reminder on is when the system asks for notification permission, never earlier. */
 export async function confirmReminders(): Promise<boolean> {
   const granted = await ensureNotificationPermission();
-  if (!granted) {
-    Alert.alert('Notifications are off', `Turn on notifications for Episodic in ${Platform.OS === 'android' ? 'Android' : 'iOS'} Settings to get reminders.`, [
+  if (granted) return true;
+  const support = reminderSupport();
+  if (support === 'install') {
+    showMenu('Add Episodic to your Home Screen', 'On iPhone and iPad, reminders work in the Home Screen version: tap Share, then Add to Home Screen, and open it from there.');
+  } else if (support === 'unsupported') {
+    showMenu("This browser can't show reminders", 'Try Chrome, Edge, Firefox or Safari.');
+  } else if (Platform.OS === 'web') {
+    showMenu('Notifications are blocked', "Allow notifications for this site in your browser's site settings to get reminders.");
+  } else {
+    showMenu('Notifications are off', `Turn on notifications for Episodic in ${Platform.OS === 'android' ? 'Android' : 'iOS'} Settings to get reminders.`, [
       { text: 'Not now', style: 'cancel' },
       { text: 'Open Settings', onPress: () => Linking.openSettings() },
     ]);
   }
-  return granted;
+  return false;
 }
 
 export function StarRating({ value, onChange }: { value: number | null; onChange: (value: number | null) => void }) {
