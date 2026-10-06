@@ -1,5 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { Platform } from 'react-native';
 
 import { planReminders, TEST_REMINDER } from './reminder-plan';
 import type { Settings } from './settings';
@@ -10,7 +11,16 @@ import type { Settings } from './settings';
  * Browsers can't do that, so the web uses push instead: see reminders.web.ts.
  */
 
+/** Android groups notifications into channels people can turn off one by one. */
+const CHANNEL = 'digest';
+
 export function configureNotificationHandler(): void {
+  // Android 13 and later only show the permission prompt once a channel exists.
+  if (Platform.OS === 'android') {
+    Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Daily digest', importance: Notifications.AndroidImportance.DEFAULT }).catch(
+      () => {},
+    );
+  }
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
       shouldShowBanner: true,
@@ -56,7 +66,7 @@ export async function rescheduleReminders(db: SQLiteDatabase, settings: Settings
     await Notifications.scheduleNotificationAsync({
       identifier: plan.id,
       content: { title: plan.title, body: plan.body, data: { date: plan.date } },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: plan.fireAt },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: plan.fireAt, channelId: CHANNEL },
     });
   }
   return plans.length;
@@ -66,6 +76,6 @@ export async function rescheduleReminders(db: SQLiteDatabase, settings: Settings
 export async function sendTestReminder(): Promise<void> {
   await Notifications.scheduleNotificationAsync({
     content: TEST_REMINDER,
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 2 },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 2, channelId: CHANNEL },
   });
 }

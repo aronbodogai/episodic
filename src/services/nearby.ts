@@ -1,13 +1,15 @@
-import { Platform } from 'react-native';
+import { PermissionsAndroid, Platform } from 'react-native';
 
 import { kv } from './kv';
 
 type NearbyModule = typeof import('expo-nearby-connections');
 
 /**
- * Nearby sync rides on Apple's Multipeer Connectivity (Bluetooth or peer-to-peer Wi-Fi)
- * through expo-nearby-connections. That module is native code, so it is missing in Expo Go
- * and on the web; loading it lazily keeps the rest of the app usable there.
+ * Nearby sync rides on Apple's Multipeer Connectivity on iPhone and iPad, and Google's Nearby
+ * Connections on Android (Bluetooth or peer-to-peer Wi-Fi), through expo-nearby-connections.
+ * The two don't talk to each other, so an iPhone can't sync with an Android phone this way.
+ * That module is native code, so it is missing in Expo Go and on the web; loading it lazily
+ * keeps the rest of the app usable there.
  */
 let cached: NearbyModule | null | undefined;
 
@@ -21,6 +23,22 @@ export function loadNearbyModule(): NearbyModule | null {
     cached = null;
   }
   return cached;
+}
+
+/**
+ * Android asks at runtime for what Nearby Connections needs: Bluetooth from Android 12, nearby
+ * Wi-Fi devices from Android 13, and location before that. iOS asks by itself when sync starts.
+ */
+export async function nearbyPermissionsGranted(): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  const { PERMISSIONS, RESULTS } = PermissionsAndroid;
+  const level = Number(Platform.Version);
+  const needed = [
+    ...(level >= 31 ? [PERMISSIONS.BLUETOOTH_SCAN, PERMISSIONS.BLUETOOTH_ADVERTISE, PERMISSIONS.BLUETOOTH_CONNECT] : []),
+    ...(level >= 33 ? [PERMISSIONS.NEARBY_WIFI_DEVICES] : [PERMISSIONS.ACCESS_FINE_LOCATION]),
+  ];
+  const result = await PermissionsAndroid.requestMultiple(needed);
+  return needed.every((permission) => result[permission] === RESULTS.GRANTED);
 }
 
 const LAST_SYNC_KEY = 'nearby-last-sync';

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { onThisDevice, plural } from '@/components/format';
 import { Badge, Group, Row, Screen, Section, Txt } from '@/components/ui';
@@ -33,7 +33,7 @@ export default function SyncScreen() {
         <Group>
           <Row
             title={<Title text="Nearby sync" badge={PLUS_ENABLED ? 'FREE' : undefined} />}
-            subtitle="iPhone and iPad over Bluetooth or Wi-Fi. No internet, no account."
+            subtitle={`${Platform.OS === 'android' ? 'Android phones and tablets' : 'iPhone and iPad'} over Bluetooth or Wi-Fi. No internet, no account.`}
             onPress={() => router.push('/sync/nearby')}
             chevron
             numberOfLines={2}

@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { TITLE_STATES, type MediaType, type TitleState } from '@/core/types';
@@ -77,11 +77,11 @@ export function chooseState(type: MediaType, current: TitleState, onPick: (state
   ]);
 }
 
-/** Turning a reminder on is when iOS asks for notification permission, never earlier. */
+/** Turning a reminder on is when the system asks for notification permission, never earlier. */
 export async function confirmReminders(): Promise<boolean> {
   const granted = await ensureNotificationPermission();
   if (!granted) {
-    Alert.alert('Notifications are off', 'Turn on notifications for Episodic in iOS Settings to get reminders.', [
+    Alert.alert('Notifications are off', `Turn on notifications for Episodic in ${Platform.OS === 'android' ? 'Android' : 'iOS'} Settings to get reminders.`, [
       { text: 'Not now', style: 'cancel' },
       { text: 'Open Settings', onPress: () => Linking.openSettings() },
     ]);

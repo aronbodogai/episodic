@@ -37,7 +37,11 @@ export default function ExportScreen() {
 
   return (
     <Screen>
-      <Section title="Format" footer={Platform.OS === 'web' ? 'The file downloads to this computer. Nothing is uploaded.' : 'The file is created on this iPhone and shared with AirDrop, Files or Mail. Nothing is uploaded.'}>
+      <Section title="Format" footer={Platform.select({
+          web: 'The file downloads to this computer. Nothing is uploaded.',
+          android: 'The file is created on this device and shared with the app you choose. Nothing is uploaded.',
+          default: 'The file is created on this iPhone and shared with AirDrop, Files or Mail. Nothing is uploaded.',
+        })}>
         <Group>
           {FORMATS.map((f) => (
             <Row

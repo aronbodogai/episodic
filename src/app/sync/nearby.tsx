@@ -3,7 +3,7 @@ import * as Device from 'expo-device';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 
 import { formatDay, plural } from '@/components/format';
 import { goBack } from '@/components/nav';
@@ -24,7 +24,7 @@ import {
 } from '@/core/nearby-protocol';
 import { loadLibrary, writeLibrary } from '@/data/library';
 import { appVersion } from '@/services/diagnostics';
-import { loadNearbyModule, loadPeerSyncs, recordPeerSync } from '@/services/nearby';
+import { loadNearbyModule, loadPeerSyncs, nearbyPermissionsGranted, recordPeerSync } from '@/services/nearby';
 import { useAppState } from '@/state/app-state';
 
 type Phase = 'unavailable' | 'starting' | 'searching' | 'invited' | 'connecting' | 'confirm' | 'waiting' | 'syncing' | 'done' | 'error';
@@ -33,6 +33,12 @@ interface Peer {
   peerId: string;
   name: string;
 }
+
+/** Apple and Google each have their own nearby technology, so iPhones and Android phones can't sync with each other this way. */
+const SAME_PLATFORM =
+  Platform.OS === 'android'
+    ? 'Works between Android devices with the app open on both. Nothing goes through a server. For an iPhone or iPad, use a backup file.'
+    : 'Works between iPhone and iPad with the app open on both. Nothing goes through a server. For an Android device, use a backup file.';
 
 function deviceName(): string {
   return Device.deviceName ?? Device.modelName ?? 'Episodic device';
@@ -192,10 +198,20 @@ export default function NearbyScreen() {
       mod.onDisconnected(() => onDisconnected()),
       mod.onTextReceived(({ text }) => onMessage(text)),
     ];
-    Promise.all([mod.startAdvertise(name), mod.startDiscovery(name)]).then(
-      () => setPhase((p) => (p === 'starting' ? 'searching' : p)),
-      () => fail("Nearby sync couldn't start. Check that Bluetooth and Local Network access are allowed."),
-    );
+    nearbyPermissionsGranted()
+      .then((granted) => {
+        if (!granted) throw new Error('Nearby permissions denied');
+        return Promise.all([mod.startAdvertise(name), mod.startDiscovery(name)]);
+      })
+      .then(
+        () => setPhase((p) => (p === 'starting' ? 'searching' : p)),
+        () =>
+          fail(
+            Platform.OS === 'android'
+              ? "Nearby sync couldn't start. Allow Nearby devices and Location for Episodic in Android Settings, and turn on Bluetooth."
+              : "Nearby sync couldn't start. Check that Bluetooth and Local Network access are allowed.",
+          ),
+      );
     return () => {
       unsubscribes.forEach((unsubscribe) => unsubscribe());
       mod.stopAdvertise().catch(() => {});
@@ -249,7 +265,7 @@ export default function NearbyScreen() {
   return (
     <Screen>
       {phase === 'unavailable' ? (
-        <Notice text="Nearby sync works in the iPhone and iPad app. It isn't available in Expo Go or on the web." />
+        <Notice text="Nearby sync works in the Episodic app for iPhone, iPad and Android. It isn't available in Expo Go or on the web." />
       ) : null}
 
       {phase === 'starting' || phase === 'searching' ? (
@@ -332,7 +348,7 @@ export default function NearbyScreen() {
       ) : null}
 
       {history.length > 0 ? (
-        <Section title="Last synced" footer="Works between iPhone and iPad with the app open on both. Nothing goes through a server.">
+        <Section title="Last synced" footer={SAME_PLATFORM}>
           <Group>
             {history.map((h) => (
               <Row key={h.name} title={h.name} value={formatDay(toDateString(new Date(h.at)), today)} />

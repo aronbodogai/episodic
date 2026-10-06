@@ -2,7 +2,7 @@
 
 Track shows and movies, get a morning digest when new episodes and releases land, and keep your library on your own devices.
 
-iPhone app built with Expo SDK 57 (React Native, TypeScript, Expo Router). Show and movie data comes from [TMDB](https://www.themoviedb.org).
+An app for iPhone, iPad and Android, plus a web version, built with Expo SDK 57 (React Native, TypeScript, Expo Router). Show and movie data comes from [TMDB](https://www.themoviedb.org).
 
 ## How it fits together
 
@@ -73,6 +73,24 @@ npx eas-cli@latest submit --platform ios
 ```
 
 Before the first build, change `ios.bundleIdentifier` in `app.json` (currently `com.example.episodic`) to your own reverse-DNS ID.
+
+## Android
+
+The same code builds for Android. What differs:
+
+- Tabs and icons use Material Symbols (`src/components/app-tabs.tsx`, `src/components/icon.tsx`).
+- Reminders go to a "Daily digest" notification channel. Android 13 and later ask for permission the first time someone turns on a reminder.
+- Nearby sync uses Google's Nearby Connections, which can't talk to Apple's Multipeer Connectivity. Android devices sync with each other, and iPhone and Android use a backup file. Android asks for Bluetooth and nearby-devices permission (location on Android 12 and older) when sync starts.
+- Sign in with Apple is hidden. Google and email work as on iPhone.
+- `android.blockedPermissions` in `app.json` removes permissions the app doesn't use (camera, microphone, storage, drawing over other apps), so the Play listing stays short.
+
+To try it on a phone, open it in Expo Go for Android with `npx expo start`, or build an APK you can install directly:
+
+```bash
+npx eas-cli@latest build --platform android --profile preview
+```
+
+EAS builds don't get `.env` (it's gitignored), so add the `EXPO_PUBLIC_` values as EAS environment variables first. Before the first build, change `android.package` in `app.json` (currently `com.example.episodic`) to your own reverse-DNS ID: like the iOS bundle ID, it can't change once the app is published.
 
 ## Icon and splash
 
@@ -275,6 +293,12 @@ What the web build can't cover: nearby sync, notifications, Sign in with Apple, 
 - [ ] Accounts: custom SMTP, the two code email templates, and production redirect URLs in Supabase (see Accounts above). Give App Review a demo email account in App Store Connect.
 - [ ] Test nearby sync on two real devices. It needs a development build and hasn't run on hardware yet.
 - [ ] Look at the icon and splash screen on an iPhone in a development build. The Liquid Glass icon was written by `scripts/brand.mjs`, not exported from Icon Composer, and hasn't been seen on a device yet.
+
+## Before Google Play
+
+- [ ] Set the real `android.package` in `app.json` and create the app in the Google Play Console (one-time $25 developer fee).
+- [ ] Fill in Play's Data safety form like the App Store privacy labels, and add Android to the privacy policy: the location permission is only used to find nearby devices for sync on Android 12 and older, and Android backups to Google include the library.
+- [ ] Test reminders, Google sign-in and nearby sync on real Android devices. Nothing has run on Android hardware yet.
 
 ## Not built yet
 
