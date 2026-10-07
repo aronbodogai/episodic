@@ -23,7 +23,7 @@ An app for iPhone, iPad and Android, plus a web version, built with Expo SDK 57 
 
 - **Guest:** nothing stored in Supabase.
 - **Free account:** one row in `auth.users`. The app never refreshes the session in the background, because every refresh counts as a monthly active user.
-- **Plus:** cloud sync, which also gives the web app the same library (see Cloud sync below). There's no payment yet: Plus is switched on by hand in Supabase. Server alerts and the calendar feed aren't built. The database refuses library reads and writes unless an active entitlement exists (`public.is_plus()`).
+- **Plus:** cloud sync, which also gives the web app the same library, plus the calendar feed and alerts (all below). There's no payment yet: Plus is switched on by hand in Supabase. The database refuses library reads and writes unless an active entitlement exists (`public.is_plus()`).
 
 The app hides Plus (the Plans screen, PLUS badges and the calendar feed) unless `EXPO_PUBLIC_PLUS=1`, so App Store builds don't advertise something they can't sell. Accounts that have Plus always see cloud sync.
 
@@ -64,7 +64,7 @@ Upcoming → Add to calendar saves a calendar of the next six months of episodes
 
 - The calendar comes from the device (`src/services/calendar.ts`), the same entries as the .ics export. Devices where someone tapped Add to calendar update it after each sync, when it changed.
 - The `episodic-calendar` Worker (`worker/src/calendar.ts`, calendar.episodic.aroncreates.com) serves `/<token>.ics` to calendar apps, which can't sign in. It asks Supabase (`public.calendar_feed`) with the public key and stores nothing; a link only works while its owner has Plus.
-- `EXPO_PUBLIC_CALENDAR_URL` is the Worker's address. Deploy it with `npm run deploy:calendar` in `worker/`.
+- `EXPO_PUBLIC_CALENDAR_URL` is the Worker's address. It deploys from GitHub like the others (see Deploying), or with `npm run deploy:calendar` in `worker/`.
 
 ### Alerts (Plus)
 
@@ -173,6 +173,8 @@ Before the first deploy, fill in `owner` and `contactEmail` in `site/site.config
 
 The contact address, `episodic@aroncreates.com`, only receives mail through a Cloudflare Email Routing rule: in the Cloudflare dashboard, open aroncreates.com → Email → Email Routing → Routing rules. The domain has no catch-all, so any other new address bounces until it gets a rule too.
 
+Pushing to `main` deploys it (see Deploying). The first deploy went from this machine:
+
 ```bash
 npm run deploy
 ```
@@ -192,14 +194,14 @@ cd site
 npm run dev:app
 ```
 
-That exports the web build into `dist/` (`npm run build:web` in the repo root) and serves it on http://localhost:8791 with the production headers from `public/_headers`. Expo copies `public/` into the export. To publish:
+That exports the web build into `dist/` (`npm run build:web` in the repo root) and serves it on http://localhost:8791 with the production headers from `public/_headers`. Expo copies `public/` into the export. Pushing to `main` publishes it (see Deploying). To publish from this machine instead:
 
 ```bash
 npm run deploy:app
 ```
 
 - Windows 768 px and wider get a desktop layout: the tabs move into a sidebar (`src/components/app-tabs.web.tsx`), and pages stay centered at up to 800 px, which also suits iPad. SF Symbols only exist on Apple platforms, so the web draws its icons with Ionicons (`src/components/icon.web.tsx`).
-- The build bakes in the `EXPO_PUBLIC_` values from `.env`. Anyone can read them in the page source, including the TMDB token.
+- The build bakes in the `EXPO_PUBLIC_` values: from `.env` on this machine, from the Worker's build variables in Cloudflare. `npm run build:web:release` refuses to build without the ones the web app needs (`scripts/check-web-env.mjs`). Anyone can read them in the page source, including the TMDB token.
 - SQLite runs in the browser and needs SharedArrayBuffer, which needs the two Cross-Origin headers in `public/_headers`. The Content-Security-Policy there allows TMDB and the Supabase project: update it if either changes, and add the Worker's address once `EXPO_PUBLIC_API_URL` is set.
 - Sign-in comes back to `https://app.episodic.aroncreates.com/auth/callback`, which is one of Supabase's redirect URLs.
 - Checked in Chromium. Safari hasn't been tried yet.
@@ -209,7 +211,7 @@ npm run deploy:app
 A page can't show a notification at a set time while it's closed, so the web app sends its reminders through a second Worker, `episodic-push` (`worker/src/push.ts`, configured in `worker/push.wrangler.jsonc`):
 
 - The app plans digests the same way as the iPhone app (`src/services/reminder-plan.ts`). It encrypts each one for its own push subscription (`src/core/push-crypto.ts`, RFC 8291) and uploads them with `PUT /schedule`. The server stores push addresses, delivery times and ciphertext it can't read in the `episodic-push` D1 database.
-- A cron trigger sends what's due every 5 minutes, signed with the server's VAPID key. Delivered reminders are deleted, and so are reminders more than 12 hours late and browsers with nothing left to deliver.
+- A cron trigger sends what's due every minute, signed with the server's VAPID key. Delivered reminders are deleted, and so are reminders more than 12 hours late and browsers with nothing left to deliver.
 - `public/push-sw.js` shows the notification. `public/manifest.webmanifest` makes the web app installable, which iPhone and iPad require before they allow push.
 - Settings → Notifications has Send a test, which goes through the whole chain right away.
 - `EXPO_PUBLIC_PUSH_URL` points the app at the server, and `connect-src` in `public/_headers` allows it.
@@ -228,6 +230,8 @@ node -e "crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true,
 ```
 
 A new VAPID key makes every browser subscribe again the next time the web app opens, and reminders stop until then. `npm run dev:push` runs the server locally.
+
+Later table changes are new files in `worker/push-migrations/`. Apply them with `npm run migrate:push` before pushing the code that needs them: the build in Cloudflare doesn't run migrations (see Deploying).
 
 ## Accounts (optional, Supabase)
 
@@ -286,6 +290,23 @@ cd worker && npm run typecheck && npm test
 ```bash
 cd site && npm test
 ```
+
+## Deploying
+
+The repository is private on GitHub (`aronbodogai/episodic`). Pushing to `main` deploys the website, the web app and both Workers through Cloudflare Workers Builds. Each one builds only when its own files change, runs its checks first, and stops without deploying if any fail. GitHub shows each build as a check on the commit.
+
+| Worker | Root directory | Build command | Deploy command | Builds when these change |
+|---|---|---|---|---|
+| `episodic-site` | `site` | `npm test && node build.mjs --strict` | `npx wrangler deploy` | `site/`, except `app.wrangler.jsonc` |
+| `episodic-web` | `site` | `npm ci --prefix ..`, then the app's typecheck, lint, tests and `build:web:release`, each through `npm --prefix ..` | `npx wrangler deploy --config app.wrangler.jsonc` | `src/`, `public/`, `assets/`, the root config files, `scripts/check-web-env.mjs`, `site/app.wrangler.jsonc` and `site/package*.json` |
+| `episodic-push` | `worker` | `npm run typecheck && npm test` | `npm run deploy:push` | `worker/` except the calendar and feedback files, and `src/core/push-crypto.ts` |
+| `episodic-calendar` | `worker` | `npm run typecheck && npm test` | `npm run deploy:calendar` | `worker/src/calendar.ts`, its config and test, and `worker/package*.json`, `tsconfig.json` and `worker-configuration.d.ts` |
+
+- The settings live in Cloudflare (each Worker → Settings → Build), not in this repository. Change them there, and keep this table in step.
+- `episodic-web` gets its `EXPO_PUBLIC_` values from its build variables, the same values as `.env`. `EXPO_PUBLIC_TMDB_READ_TOKEN` is stored there as a secret.
+- Builds deploy with Cloudflare's "Workers Builds" API token, which can deploy Workers but can't reach D1. Database changes still go by hand, before pushing the code that needs them: `npx supabase db push` for Supabase, and `npm run migrate:push` in `worker/` for the push database.
+- Only `main` builds. Other branches deploy nothing.
+- The `npm run deploy…` scripts still deploy from this machine, for example while GitHub is down. The next build from `main` replaces what they deployed.
 
 ## Local end-to-end run (web)
 

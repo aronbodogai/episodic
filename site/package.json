@@ -8,7 +8,7 @@
     "test": "node --test",
     "deploy": "node build.mjs --strict && wrangler deploy",
     "dev:app": "npm --prefix .. run build:web && wrangler dev --config app.wrangler.jsonc --port 8791",
-    "deploy:app": "npm --prefix .. run build:web && wrangler deploy --config app.wrangler.jsonc"
+    "deploy:app": "npm --prefix .. run build:web:release && wrangler deploy --config app.wrangler.jsonc"
   },
   "devDependencies": {
     "wrangler": "^4.147.0"
