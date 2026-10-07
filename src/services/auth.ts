@@ -219,26 +219,17 @@ export function finishRedirect(redirectUrl: string, flowId?: string | null): Pro
   const redirect = readAuthRedirect(redirectUrl);
   if (!redirect) return Promise.reject(new AuthFailure("Sign-in didn't finish. Try again."));
   if ('error' in redirect) return Promise.reject(new AuthFailure(redirect.error));
-  const key = 'code' in redirect ? redirect.code : redirect.refreshToken;
-  let attempt = exchanges.get(key);
+  const { code } = redirect;
+  let attempt = exchanges.get(code);
   if (!attempt) {
     attempt = (async () => {
-      if ('code' in redirect) {
-        const { data, error } = await supabase().auth.exchangeCodeForSession(redirect.code, flowId ? { flowId } : undefined);
-        if (error) throw failure(error);
-        // supabase-js marks codes from password reset links; the type doesn't declare it.
-        const recovery = (data as { redirectType?: string | null }).redirectType === 'recovery';
-        return { account: remember(data.user, providerOf(data.user)), recovery };
-      }
-      const { data, error } = await supabase().auth.setSession({
-        access_token: redirect.accessToken,
-        refresh_token: redirect.refreshToken,
-      });
+      const { data, error } = await supabase().auth.exchangeCodeForSession(code, flowId ? { flowId } : undefined);
       if (error) throw failure(error);
-      if (!data.user) throw new AuthFailure("Sign-in didn't finish. Try again.");
-      return { account: remember(data.user, providerOf(data.user)), recovery: redirect.recovery };
+      // supabase-js marks codes from password reset links; the type doesn't declare it.
+      const recovery = (data as { redirectType?: string | null }).redirectType === 'recovery';
+      return { account: remember(data.user, providerOf(data.user)), recovery };
     })();
-    exchanges.set(key, attempt);
+    exchanges.set(code, attempt);
   }
   return attempt;
 }

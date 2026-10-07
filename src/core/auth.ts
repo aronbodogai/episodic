@@ -35,15 +35,15 @@ function readParams(part: string, into: Map<string, string>): void {
   }
 }
 
-export type AuthRedirect =
-  | { code: string }
-  | { accessToken: string; refreshToken: string; recovery: boolean }
-  | { error: string };
+export type AuthRedirect = { code: string } | { error: string };
 
 /**
- * Reads where a sign-in redirect landed: `?code=` from Google or an email link (PKCE),
- * tokens in the fragment from an email link sent without PKCE (a resent confirmation),
- * or an error that Supabase or the provider added. Null when the URL has none of these.
+ * Reads where a sign-in redirect landed: `?code=` from Google or an email link (PKCE), or an
+ * error that Supabase or the provider added. Null when the URL has neither.
+ *
+ * A code only works on the device that started the sign-in. Session tokens in a link are never
+ * used: anyone can put their own in a link, and signing in with them would sync this device's
+ * library into their account.
  */
 export function readAuthRedirect(url: string): AuthRedirect | null {
   const params = new Map<string, string>();
@@ -59,9 +59,10 @@ export function readAuthRedirect(url: string): AuthRedirect | null {
   if (error) return { error };
   const code = params.get('code');
   if (code) return { code };
-  const accessToken = params.get('access_token');
-  const refreshToken = params.get('refresh_token');
-  if (accessToken && refreshToken) return { accessToken, refreshToken, recovery: params.get('type') === 'recovery' };
+  // Email links sent without PKCE carry tokens. Following one still confirms the address.
+  if (params.has('access_token')) {
+    return { error: "This link can't sign you in. If it confirmed your email address, sign in with your email and password." };
+  }
   return null;
 }
 

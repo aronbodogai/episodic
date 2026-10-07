@@ -50,15 +50,14 @@ describe('readAuthRedirect', () => {
     });
   });
 
-  it('reads tokens from the fragment of an email link sent without PKCE', () => {
-    expect(
-      readAuthRedirect('http://localhost:8081/auth/callback#access_token=a.b.c&expires_in=3600&refresh_token=r1&token_type=bearer&type=signup'),
-    ).toEqual({ accessToken: 'a.b.c', refreshToken: 'r1', recovery: false });
-    expect(readAuthRedirect('episodic://auth/callback#access_token=x&refresh_token=y&type=recovery')).toEqual({
-      accessToken: 'x',
-      refreshToken: 'y',
-      recovery: true,
-    });
+  it('never signs in with tokens from a link, which anyone can make', () => {
+    for (const url of [
+      'http://localhost:8081/auth/callback#access_token=a.b.c&expires_in=3600&refresh_token=r1&token_type=bearer&type=signup',
+      'episodic://auth/callback#access_token=x&refresh_token=y&type=recovery',
+      'https://app.episodic.aroncreates.com/auth/callback?access_token=x&refresh_token=y',
+    ]) {
+      expect(readAuthRedirect(url)).toEqual({ error: expect.stringMatching(/can't sign you in/) });
+    }
   });
 
   it('returns null when there is nothing to read', () => {
