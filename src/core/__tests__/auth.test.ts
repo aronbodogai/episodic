@@ -82,6 +82,9 @@ describe('authErrorMessage', () => {
 
   it('explains passkey failures from Supabase and from the browser prompt', () => {
     expect(authErrorMessage({ code: 'webauthn_challenge_expired' })).toBe('That took too long. Try again.');
+    // Used for both adding and signing in, so it can't assume either.
+    expect(authErrorMessage({ code: 'webauthn_verification_failed', status: 400 })).toBe("The passkey couldn't be checked. Try again.");
+    expect(authErrorMessage({ code: 'webauthn_credential_not_found' })).toMatch(/isn't on your account/);
     expect(authErrorMessage({ name: 'InvalidStateError', code: 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED' })).toMatch(
       /already has a passkey/,
     );

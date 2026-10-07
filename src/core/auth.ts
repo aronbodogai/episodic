@@ -104,8 +104,11 @@ const MESSAGES: Record<string, string> = {
   passkey_disabled: "Passkeys aren't available right now.",
   too_many_passkeys: 'Your account has as many passkeys as it can hold. Remove one first.',
   webauthn_challenge_expired: 'That took too long. Try again.',
+  webauthn_challenge_not_found: 'That took too long. Try again.',
   webauthn_credential_exists: 'That passkey is already on your account.',
-  webauthn_verification_failed: "That passkey didn't work. If you removed it from your account, sign in another way.",
+  webauthn_credential_not_found:
+    "That passkey isn't on your account any more. Sign in another way, and delete it from your password manager.",
+  webauthn_verification_failed: "The passkey couldn't be checked. Try again.",
   // From the browser's passkey prompt rather than Supabase.
   ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED: 'Your password manager already has a passkey for this account.',
   ERROR_INVALID_DOMAIN: "Passkeys don't work at this address.",
