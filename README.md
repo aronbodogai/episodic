@@ -201,7 +201,7 @@ npm run deploy:app
 ```
 
 - Windows 768 px and wider get a desktop layout: the tabs move into a sidebar (`src/components/app-tabs.web.tsx`), and pages stay centered at up to 800 px, which also suits iPad. SF Symbols only exist on Apple platforms, so the web draws its icons with Ionicons (`src/components/icon.web.tsx`).
-- The build bakes in the `EXPO_PUBLIC_` values: from `.env` on this machine, from the Worker's build variables in Cloudflare. `npm run build:web:release` refuses to build without the ones the web app needs (`scripts/check-web-env.mjs`). Anyone can read them in the page source, including the TMDB token.
+- The build bakes in the `EXPO_PUBLIC_` values: from `.env` on this machine, from the Worker's build variables in Cloudflare. `npm run build:web:release` refuses to build without the ones the web app needs, or with a TMDB token that TMDB rejects (`scripts/check-web-env.mjs`). Anyone can read them in the page source, including the TMDB token.
 - SQLite runs in the browser and needs SharedArrayBuffer, which needs the two Cross-Origin headers in `public/_headers`. The Content-Security-Policy there allows TMDB and the Supabase project: update it if either changes, and add the Worker's address once `EXPO_PUBLIC_API_URL` is set.
 - Sign-in comes back to `https://app.episodic.aroncreates.com/auth/callback`, which is one of Supabase's redirect URLs.
 - Checked in Chromium. Safari hasn't been tried yet.
@@ -303,7 +303,8 @@ The repository is private on GitHub (`aronbodogai/episodic`). Pushing to `main` 
 | `episodic-calendar` | `worker` | `npm run typecheck && npm test` | `npm run deploy:calendar` | `worker/src/calendar.ts`, its config and test, and `worker/package*.json`, `tsconfig.json` and `worker-configuration.d.ts` |
 
 - The settings live in Cloudflare (each Worker → Settings → Build), not in this repository. Change them there, and keep this table in step.
-- `episodic-web` gets its `EXPO_PUBLIC_` values from its build variables, the same values as `.env`. `EXPO_PUBLIC_TMDB_READ_TOKEN` is stored there as a secret.
+- `episodic-web` gets its `EXPO_PUBLIC_` values from its build variables, the same values as `.env`. `EXPO_PUBLIC_TMDB_READ_TOKEN` is stored there as a secret. It has to be the whole token, about 240 characters, or the build stops.
+- A bad deploy can be undone from the Worker's Deployments tab in Cloudflare, or with `npx wrangler rollback`. The next build from `main` replaces the rollback.
 - Builds deploy with Cloudflare's "Workers Builds" API token, which can deploy Workers but can't reach D1. Database changes still go by hand, before pushing the code that needs them: `npx supabase db push` for Supabase, and `npm run migrate:push` in `worker/` for the push database.
 - Only `main` builds. Other branches deploy nothing.
 - The `npm run deploy…` scripts still deploy from this machine, for example while GitHub is down. The next build from `main` replaces what they deployed.

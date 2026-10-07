@@ -1,6 +1,6 @@
-// Stops a release build of the web app that is missing a value it needs, so a broken app never goes
-// live. Cloudflare's build provides them as build variables; on your own machine they come from the
-// same .env files Expo reads, nearest first.
+// Stops a release build of the web app that is missing a value it needs, or whose TMDB token TMDB
+// rejects, so a broken app never goes live. Cloudflare's build provides the values as build variables;
+// on your own machine they come from the same .env files Expo reads, nearest first.
 //
 //   node scripts/check-web-env.mjs   (run by `npm run build:web:release`)
 
@@ -30,4 +30,25 @@ if (missing.length > 0) {
   console.error(`The web app can't be built for release without: ${missing.join(', ')}.`);
   console.error('Add them to .env, or to the build variables of the episodic-web Worker in Cloudflare.');
   process.exit(1);
+}
+
+// Every screen loads from TMDB, so a bad token ships an app that shows nothing. The API Read Access
+// Token is three dot-separated parts; anything else was cut short or picked up extra characters.
+const token = process.env.EXPO_PUBLIC_TMDB_READ_TOKEN;
+const fix = "Paste the whole API Read Access Token from themoviedb.org/settings/api; it's about 240 characters.";
+if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) {
+  console.error(`EXPO_PUBLIC_TMDB_READ_TOKEN isn't a complete API Read Access Token (${token.length} characters). ${fix}`);
+  process.exit(1);
+}
+const tmdb = await fetch('https://api.themoviedb.org/3/authentication', {
+  headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+  signal: AbortSignal.timeout(10_000),
+}).catch(() => null);
+await tmdb?.body?.cancel();
+// exitCode rather than exit(): exiting right after a fetch can crash Node on Windows.
+if (tmdb?.status === 401) {
+  console.error(`TMDB rejects EXPO_PUBLIC_TMDB_READ_TOKEN. ${fix}`);
+  process.exitCode = 1;
+} else if (!tmdb?.ok) {
+  console.warn(`Couldn't ask TMDB about EXPO_PUBLIC_TMDB_READ_TOKEN (${tmdb ? `HTTP ${tmdb.status}` : 'no answer'}), so building anyway.`);
 }
