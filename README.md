@@ -183,6 +183,7 @@ npm run deploy
 That creates the `episodic-site` Worker and attaches `episodic.aroncreates.com` to it. aroncreates.com is in the same Cloudflare account, so Cloudflare adds the DNS record and certificate itself.
 
 - The privacy policy describes what the app does today. Change it, and its date, whenever data handling changes: cloud sync, analytics, or an email provider (add the SMTP provider to its table when you set one up).
+- Cloudflare Web Analytics is on for the website and the web app. Cloudflare adds its script to every HTML page, so both `_headers` files allow `https://static.cloudflareinsights.com` in `script-src`, and the script reports to `/cdn-cgi/rum` on the same site. The privacy policy covers it under "Visit statistics". The iPhone and Android apps have no analytics.
 - It says sign-in security logs are kept for up to 7 days. Make that true by turning off "Write audit logs to the database" in Supabase under Authentication → Audit Logs. Otherwise Supabase also keeps those records, with IP addresses, in the database indefinitely, even after an account is deleted. The CLI config has no setting for this.
 - The app links to the privacy policy and support page from About & credits, through `EXPO_PUBLIC_PRIVACY_URL` and `EXPO_PUBLIC_SUPPORT_URL`.
 

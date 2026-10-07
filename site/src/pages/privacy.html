@@ -12,7 +12,7 @@ description: What data Episodic and this website handle, where it goes, how long
       <h2 id="short">The short version</h2>
       <ul>
         <li>Your library (the shows and movies you track, the episodes you've watched and your ratings) is stored on your devices. We only have a copy if you use cloud sync, which comes with Plus.</li>
-        <li>Episodic has no ads and no analytics, doesn't track you across apps or websites, and we never sell data.</li>
+        <li>Episodic has no ads, doesn't track you across apps or websites, and we never sell data. The iPhone and iPad app has no analytics. This website and the web version count visits with Cloudflare Web Analytics, which sets no cookies and doesn't identify you.</li>
         <li>Every feature works without an account.</li>
         <li>Show and movie information comes straight from TMDB, so your device contacts TMDB directly.</li>
       </ul>
@@ -81,10 +81,14 @@ description: What data Episodic and this website handle, where it goes, how long
     <p>Apple provides App Store downloads. If you've chosen to share analytics with app developers in your device's settings, Apple shares usage statistics and crash reports with us that don't identify you.</p>
 
     <h3 id="website">This website</h3>
-    <p>This website is hosted by Cloudflare. It uses no cookies, analytics or third-party content. Cloudflare processes your IP address to deliver pages and protect the site from attacks.</p>
+    <p>This website is hosted by Cloudflare. It uses no cookies, and no third-party content apart from Cloudflare's visit statistics, described under <a href="#analytics">Visit statistics</a>. Cloudflare processes your IP address to deliver pages and protect the site from attacks.</p>
 
     <h3 id="web">The web version</h3>
-    <p>The web version is also hosted by Cloudflare, which processes your IP address to deliver it. Apart from nearby sync, which it doesn't have, it works like the app: it gets show and movie information directly from TMDB, and accounts work the same way. Its reminders work as described under <a href="#reminders">Reminders</a>. It uses no cookies, ads or analytics.</p>
+    <p>The web version is also hosted by Cloudflare, which processes your IP address to deliver it. Apart from nearby sync, which it doesn't have, it works like the app: it gets show and movie information directly from TMDB, and accounts work the same way. Its reminders work as described under <a href="#reminders">Reminders</a>. It uses no cookies or ads, and counts visits as described under <a href="#analytics">Visit statistics</a>.</p>
+
+    <h3 id="analytics">Visit statistics</h3>
+    <p>This website and the web version use Cloudflare Web Analytics to count visits and see how fast pages load. Cloudflare adds a small script to each page. For each page you open, it reports the address without anything after a "?", the site that linked to it, your browser, operating system and device type, and how long the page took to load. In the web version, the address can show which show or movie you opened. Cloudflare works out your country from your IP address.</p>
+    <p>The script sets no cookies, stores nothing in your browser, and doesn't use your IP address or browser details to recognize you, so we only see totals, never individual visitors. Cloudflare keeps the full data for 7 days, and after that a sample of about a tenth of it. The iPhone and iPad app doesn't use it.</p>
 
     <h2 id="processors">Who processes data for us</h2>
     <div class="table-wrap">
@@ -94,7 +98,7 @@ description: What data Episodic and this website handle, where it goes, how long
         </thead>
         <tbody>
           <tr><th scope="row">Supabase</th><td>Accounts, account emails and cloud sync</td><td>Frankfurt, Germany</td></tr>
-          <tr><th scope="row">Cloudflare</th><td>The app's server, feedback screenshots, this website, the web version and its reminders</td><td>Worldwide network</td></tr>
+          <tr><th scope="row">Cloudflare</th><td>The app's server, feedback screenshots, this website, the web version and its reminders, and visit statistics for both websites</td><td>Worldwide network</td></tr>
           <tr><th scope="row">GitHub</th><td>Storing feedback reports</td><td>United States</td></tr>
         </tbody>
       </table>
@@ -108,7 +112,7 @@ description: What data Episodic and this website handle, where it goes, how long
     <p>If you're in the European Economic Area, the UK or Switzerland, we process your data:</p>
     <ul>
       <li>to provide the app and the features you use, including your account, because it's necessary for our agreement with you (GDPR Article 6(1)(b))</li>
-      <li>to handle your feedback and reply to you, and to keep our services secure and prevent abuse, based on our legitimate interests (GDPR Article 6(1)(f))</li>
+      <li>to handle your feedback and reply to you, to count visits to this website and the web version and see how fast they load, and to keep our services secure and prevent abuse, based on our legitimate interests (GDPR Article 6(1)(f))</li>
     </ul>
 
     <h2 id="retention">How long we keep data</h2>
@@ -118,6 +122,7 @@ description: What data Episodic and this website handle, where it goes, how long
       <li>Feedback reports: while they're useful for fixing and improving Episodic, or until you ask us to delete them.</li>
       <li>Web reminders: until they're delivered, or 12 hours after they were due.</li>
       <li>Technical and security logs: up to 7 days.</li>
+      <li>Visit statistics: the full data for 7 days, then a sample of about a tenth of it, kept by Cloudflare.</li>
     </ul>
 
     <h2 id="rights">Your rights</h2>
