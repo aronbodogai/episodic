@@ -97,6 +97,20 @@ export interface TmdbReleaseDates {
   }[];
 }
 
+/** A movie series, such as the Harry Potter Collection. TMDB groups movies only, never shows. */
+export interface TmdbCollectionSummary {
+  id: number;
+  name: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+}
+
+export interface TmdbCollection extends TmdbCollectionSummary {
+  overview: string;
+  /** The movies, in no particular order. Unannounced ones have an empty `release_date`. */
+  parts: TmdbSearchResult[];
+}
+
 export interface TmdbMovieDetails {
   id: number;
   title: string;
@@ -108,6 +122,7 @@ export interface TmdbMovieDetails {
   overview: string;
   genres: TmdbGenre[];
   imdb_id: string | null;
+  belongs_to_collection?: TmdbCollectionSummary | null;
   release_dates?: TmdbReleaseDates;
   'watch/providers'?: TmdbWatchProviders;
 }

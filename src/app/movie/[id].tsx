@@ -1,9 +1,9 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { formatDate, stateLabel } from '@/components/format';
 import { chooseState, confirmReminders, Providers, StarRating, TitleHeader } from '@/components/title-parts';
-import { Button, Group, Notice, Row, Screen, Section, ToggleRow, Txt } from '@/components/ui';
+import { Button, Group, Notice, Poster, Row, Screen, Section, ToggleRow, Txt } from '@/components/ui';
 import { toDateString, yearOf } from '@/core/dates';
 import { getMovie } from '@/data/cache';
 import { getTitle } from '@/data/library';
@@ -38,6 +38,7 @@ export default function MovieScreen() {
   const year = yearOf(details?.release_date) ?? tracked?.year ?? null;
   const releases = details ? regionReleases(details, settings.region) : data?.cache;
   const runtime = details?.runtime ?? data?.cache?.runtime;
+  const collection = details?.belongs_to_collection;
 
   async function add(watched: boolean) {
     setBusy(true);
@@ -127,6 +128,20 @@ export default function MovieScreen() {
       )}
 
       {details?.overview ? <Txt color="textSecondary">{details.overview}</Txt> : null}
+
+      {collection ? (
+        <Section title="Part of a collection">
+          <Group>
+            <Row
+              left={<Poster path={collection.poster_path} title={collection.name} width={40} />}
+              title={collection.name}
+              subtitle="Every movie in the series"
+              onPress={() => router.push(`/collection/${collection.id}`)}
+              chevron
+            />
+          </Group>
+        </Section>
+      ) : null}
 
       <Section title={`Release dates · ${regionName(settings.region)}`}>
         <Group>

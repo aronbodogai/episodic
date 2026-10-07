@@ -8,7 +8,7 @@ import { activeTitles } from '@/data/library';
 import { useLibraryActions } from '@/hooks/use-library-actions';
 import { useLibraryQuery } from '@/state/app-state';
 import { tmdb } from '@/tmdb/client';
-import type { TmdbSearchResult } from '@/tmdb/types';
+import type { TmdbCollectionSummary, TmdbSearchResult } from '@/tmdb/types';
 
 type Filter = 'all' | 'tv' | 'movie';
 
@@ -37,6 +37,7 @@ export default function SearchScreen() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [results, setResults] = useState<Result[]>([]);
+  const [collections, setCollections] = useState<TmdbCollectionSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
@@ -49,9 +50,14 @@ export default function SearchScreen() {
     const timer = setTimeout(
       async () => {
         try {
-          const page = q ? await tmdb.searchMulti(q) : await tmdb.trendingTv();
+          // A collection search that fails only hides collections; the titles still show.
+          const [page, found] = await Promise.all([
+            q ? tmdb.searchMulti(q) : tmdb.trendingTv(),
+            q ? tmdb.searchCollection(q).then((p) => p.results, () => []) : [],
+          ]);
           if (cancelled) return;
           setResults(page.results.map((r) => toResult(r, 'tv')).filter((r): r is Result => r !== null));
+          setCollections(found);
           setError(null);
         } catch (e) {
           if (!cancelled) setError(e instanceof Error ? e.message : 'Search failed.');
@@ -66,6 +72,8 @@ export default function SearchScreen() {
   }, [query]);
 
   const shown = results.filter((r) => filter === 'all' || r.type === filter);
+  // Collections group movies only, so they show under All and Movies.
+  const shownCollections = filter === 'tv' ? [] : collections.slice(0, 3);
 
   async function track(r: Result) {
     const key = titleKey({ type: r.type, tmdbId: r.id });
@@ -98,8 +106,24 @@ export default function SearchScreen() {
         onChange={setFilter}
       />
       {error ? <Notice text={error} tone="error" /> : null}
-      {!error && query.trim() && shown.length === 0 ? (
+      {!error && query.trim() && shown.length === 0 && shownCollections.length === 0 ? (
         <EmptyState title="No matches" message="Try the original title, or check the spelling." />
+      ) : null}
+      {shownCollections.length > 0 ? (
+        <Section title="Collections">
+          <Group>
+            {shownCollections.map((c) => (
+              <Row
+                key={c.id}
+                onPress={() => router.push(`/collection/${c.id}`)}
+                left={<Poster path={c.poster_path} title={c.name} width={40} />}
+                title={c.name}
+                subtitle="Movie series · add every movie at once"
+                chevron
+              />
+            ))}
+          </Group>
+        </Section>
       ) : null}
       {shown.length > 0 ? (
         <Section title={query.trim() ? 'Results' : 'Trending this week'}>

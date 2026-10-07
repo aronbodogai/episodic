@@ -3,6 +3,8 @@ import { getLocales } from 'expo-localization';
 import { getTmdbConfig, tmdbTokenRejected } from '@/services/config';
 
 import type {
+  TmdbCollection,
+  TmdbCollectionSummary,
   TmdbFindResult,
   TmdbMovieDetails,
   TmdbPaged,
@@ -118,6 +120,14 @@ export const tmdb = {
 
   movieDetails(id: number) {
     return request<TmdbMovieDetails>(`/movie/${id}`, { append_to_response: 'release_dates,watch/providers' });
+  },
+
+  searchCollection(q: string) {
+    return request<TmdbPaged<TmdbCollectionSummary>>('/search/collection', { query: q, include_adult: false });
+  },
+
+  collectionDetails(id: number) {
+    return request<TmdbCollection>(`/collection/${id}`);
   },
 
   findByImdb(imdbId: string) {
