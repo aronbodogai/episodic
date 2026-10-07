@@ -1,6 +1,16 @@
 import { buildIcs, subscribeLinks } from '../ics';
 import { applyExternalTitles, pickMatch } from '../importing';
-import { ChunkAssembler, chunkMessages, decodeMessage, encodeMessage, pairingCode } from '../nearby-protocol';
+import {
+  ChunkAssembler,
+  chunkMessages,
+  decodeMessage,
+  encodeMessage,
+  fitsExchange,
+  pairingCode,
+  PROTOCOL,
+  PROTOCOL_VERSION,
+  type NearbyMessage,
+} from '../nearby-protocol';
 import { title } from './fixtures';
 
 describe('buildIcs', () => {
@@ -74,6 +84,41 @@ describe('nearby protocol', () => {
     expect(decodeMessage('nope')).toBeNull();
     expect(decodeMessage(JSON.stringify({ t: 'chunk', id: 'x', i: 3, n: 2, data: '' }))).toBeNull();
     expect(decodeMessage(JSON.stringify({ t: 'hello', p: 'other', v: 1, nonce: 'n', name: 'x' }))).toBeNull();
+    expect(decodeMessage(JSON.stringify({ t: 'hello', p: PROTOCOL, v: PROTOCOL_VERSION, name: 'x' }))).toBeNull();
+    expect(decodeMessage(JSON.stringify({ t: 'reveal' }))).toBeNull();
+  });
+
+  it('lets a hello from another version through, so the screen can say to update', () => {
+    expect(decodeMessage(JSON.stringify({ t: 'hello', p: PROTOCOL, v: 1, nonce: 'n', name: 'x' }))).toMatchObject({ v: 1 });
+  });
+
+  it('takes in a library only after both people confirmed the code', () => {
+    const chunk = chunkMessages('lib', '{}')[0];
+    const start = { peerCommit: null, peerNonce: null, localConfirmed: false, peerConfirmed: false };
+    const committed = { ...start, peerCommit: 'c' };
+    const revealed = { ...committed, peerNonce: 'n' };
+    for (const state of [start, committed, revealed, { ...revealed, peerConfirmed: true }, { ...revealed, localConfirmed: true }]) {
+      expect(fitsExchange(state, chunk)).toBe(false);
+      expect(fitsExchange(state, { t: 'done' })).toBe(false);
+    }
+    expect(fitsExchange({ ...revealed, localConfirmed: true, peerConfirmed: true }, chunk)).toBe(true);
+  });
+
+  it('takes each pairing step once, in order', () => {
+    const start = { peerCommit: null, peerNonce: null, localConfirmed: false, peerConfirmed: false };
+    const hello: NearbyMessage = { t: 'hello', p: PROTOCOL, v: PROTOCOL_VERSION, commit: 'c', name: 'iPad' };
+    expect(fitsExchange(start, hello)).toBe(true);
+    expect(fitsExchange(start, { t: 'reveal', nonce: 'n' })).toBe(false);
+    expect(fitsExchange(start, { t: 'confirm' })).toBe(false);
+    const committed = { ...start, peerCommit: 'c' };
+    expect(fitsExchange(committed, hello)).toBe(false);
+    expect(fitsExchange(committed, { t: 'reveal', nonce: 'n' })).toBe(true);
+    expect(fitsExchange(committed, { t: 'confirm' })).toBe(false);
+    const revealed = { ...committed, peerNonce: 'n' };
+    expect(fitsExchange(revealed, { t: 'reveal', nonce: 'm' })).toBe(false);
+    expect(fitsExchange(revealed, { t: 'confirm' })).toBe(true);
+    expect(fitsExchange({ ...revealed, peerConfirmed: true }, { t: 'confirm' })).toBe(false);
+    expect(fitsExchange(start, { t: 'error', message: 'x' })).toBe(true);
   });
 });
 

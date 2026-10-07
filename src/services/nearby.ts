@@ -1,5 +1,7 @@
+import * as Crypto from 'expo-crypto';
 import { PermissionsAndroid, Platform } from 'react-native';
 
+import { commitmentText } from '@/core/nearby-protocol';
 import { kv } from './kv';
 
 type NearbyModule = typeof import('expo-nearby-connections');
@@ -39,6 +41,11 @@ export async function nearbyPermissionsGranted(): Promise<boolean> {
   ];
   const result = await PermissionsAndroid.requestMultiple(needed);
   return needed.every((permission) => result[permission] === RESULTS.GRANTED);
+}
+
+/** The commitment a `hello` carries for this side's nonce. */
+export function commitTo(nonce: string): Promise<string> {
+  return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, commitmentText(nonce));
 }
 
 const LAST_SYNC_KEY = 'nearby-last-sync';

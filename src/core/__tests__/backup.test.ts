@@ -37,6 +37,30 @@ describe('backup files', () => {
     expect(skipped).toBe(2);
   });
 
+  it('counts times more than a day ahead as now, so they cannot beat later edits', () => {
+    const now = Date.parse('2026-10-07T12:00:00.000Z');
+    const text = JSON.stringify({
+      format: 'episodic-backup',
+      version: 1,
+      exportedAt: '9999-12-31T23:59:59.999Z',
+      titles: [
+        { type: 'tv', tmdbId: 5, name: 'Saltmarsh', deleted: true, updatedAt: '9999-12-31T23:59:59.999Z' },
+        { type: 'tv', tmdbId: 6, name: 'Tidewater', updatedAt: '2026-10-08T06:00:00.000Z' },
+        { type: 'tv', tmdbId: 7, name: 'Fogline' },
+      ],
+      episodes: [{ showId: 5, season: 1, episode: 2, deleted: true, updatedAt: '3000-01-01T00:00:00.000Z' }],
+    });
+    const { backup } = parseBackup(text, now);
+    expect(backup.exportedAt).toBe('2026-10-07T12:00:00.000Z');
+    expect(backup.titles.map((t) => t.updatedAt)).toEqual([
+      '2026-10-07T12:00:00.000Z',
+      // A clock a few hours ahead is left alone.
+      '2026-10-08T06:00:00.000Z',
+      '2026-10-07T12:00:00.000Z',
+    ]);
+    expect(backup.episodes[0].updatedAt).toBe('2026-10-07T12:00:00.000Z');
+  });
+
   it('explains files it cannot read', () => {
     expect(() => parseBackup('not json')).toThrow(BackupError);
     expect(() => parseBackup('{"format":"other"}')).toThrow("isn't an Episodic backup");

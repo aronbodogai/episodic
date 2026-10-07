@@ -36,7 +36,8 @@ Nearby sync, backup import and cloud sync use the same merge in `src/core/merge.
 - Every record has an `updatedAt`. The newest one wins, and ties are broken on content so both devices reach the same result.
 - Removing a title or unwatching an episode leaves a tombstone, so an old device can't bring it back.
 - Nearby sync sends the whole library as a backup file in chunks. Libraries are small (a few hundred KB), so there are no deltas yet.
-- Both people confirm a 4-digit code before anything is exchanged.
+- Both people confirm a 4-digit code before either library is sent or taken in. Each device sends the SHA-256 of its random number before the number itself, so a device in the middle can't make the codes on two real devices match.
+- A time more than a day ahead counts as now, in backups, nearby sync and `sync_push()`. Otherwise a broken clock or a crafted backup would beat every later edit.
 
 ### Cloud sync (Plus)
 

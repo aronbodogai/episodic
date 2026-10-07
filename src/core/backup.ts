@@ -58,10 +58,18 @@ export function serializeBackup(backup: BackupFile, pretty = true): string {
   return JSON.stringify(backup, null, pretty ? 2 : undefined);
 }
 
-function isoOr(value: unknown, fallback: string): string {
+/** Device clocks drift by seconds, not a day. */
+const MAX_CLOCK_AHEAD_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * A time more than a day ahead counts as now. The newest `updatedAt` wins every merge, so a
+ * record from a broken clock or a crafted file would otherwise beat every later edit.
+ */
+function isoOr(value: unknown, fallback: string, now: number): string {
   if (typeof value !== 'string') return fallback;
   const t = Date.parse(value);
-  return Number.isNaN(t) ? fallback : new Date(t).toISOString();
+  if (Number.isNaN(t)) return fallback;
+  return new Date(t > now + MAX_CLOCK_AHEAD_MS ? now : t).toISOString();
 }
 
 function positiveInt(value: unknown): number | null {
@@ -72,7 +80,7 @@ function nonNegativeInt(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
 }
 
-function readTitle(raw: unknown, fallbackTime: string): TrackedTitle | null {
+function readTitle(raw: unknown, fallbackTime: string, now: number): TrackedTitle | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   const type = r.type === 'tv' || r.type === 'movie' ? r.type : null;
@@ -91,13 +99,13 @@ function readTitle(raw: unknown, fallbackTime: string): TrackedTitle | null {
     remind: typeof r.remind === 'boolean' ? r.remind : true,
     rating,
     watchedAt: normalizeDate(r.watchedAt),
-    addedAt: isoOr(r.addedAt, fallbackTime),
-    updatedAt: isoOr(r.updatedAt, fallbackTime),
+    addedAt: isoOr(r.addedAt, fallbackTime, now),
+    updatedAt: isoOr(r.updatedAt, fallbackTime, now),
     deleted: r.deleted === true,
   };
 }
 
-function readEpisode(raw: unknown, fallbackTime: string): WatchedEpisode | null {
+function readEpisode(raw: unknown, fallbackTime: string, now: number): WatchedEpisode | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   const showId = positiveInt(r.showId);
@@ -108,14 +116,14 @@ function readEpisode(raw: unknown, fallbackTime: string): WatchedEpisode | null 
     showId,
     season,
     episode,
-    watchedAt: isoOr(r.watchedAt, fallbackTime),
-    updatedAt: isoOr(r.updatedAt, fallbackTime),
+    watchedAt: isoOr(r.watchedAt, fallbackTime, now),
+    updatedAt: isoOr(r.updatedAt, fallbackTime, now),
     deleted: r.deleted === true,
   };
 }
 
 /** Parses and checks a backup. Bad entries are skipped and counted rather than failing the whole file. */
-export function parseBackup(text: string): { backup: BackupFile; skipped: number } {
+export function parseBackup(text: string, now = Date.now()): { backup: BackupFile; skipped: number } {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -134,12 +142,12 @@ export function parseBackup(text: string): { backup: BackupFile; skipped: number
         : 'This backup has an unknown version number.',
     );
   }
-  const exportedAt = isoOr(d.exportedAt, new Date(0).toISOString());
+  const exportedAt = isoOr(d.exportedAt, new Date(0).toISOString(), now);
   const rawTitles = Array.isArray(d.titles) ? d.titles : [];
   const rawEpisodes = Array.isArray(d.episodes) ? d.episodes : [];
-  const titles = rawTitles.map((t) => readTitle(t, exportedAt)).filter((t): t is TrackedTitle => t !== null);
+  const titles = rawTitles.map((t) => readTitle(t, exportedAt, now)).filter((t): t is TrackedTitle => t !== null);
   const episodes = rawEpisodes
-    .map((e) => readEpisode(e, exportedAt))
+    .map((e) => readEpisode(e, exportedAt, now))
     .filter((e): e is WatchedEpisode => e !== null);
 
   return {

@@ -17,6 +17,7 @@ import {
   chunkMessages,
   decodeMessage,
   encodeMessage,
+  fitsExchange,
   pairingCode,
   PROTOCOL,
   PROTOCOL_VERSION,
@@ -24,7 +25,7 @@ import {
 } from '@/core/nearby-protocol';
 import { loadLibrary, writeLibrary } from '@/data/library';
 import { appVersion } from '@/services/diagnostics';
-import { loadNearbyModule, loadPeerSyncs, nearbyPermissionsGranted, recordPeerSync } from '@/services/nearby';
+import { commitTo, loadNearbyModule, loadPeerSyncs, nearbyPermissionsGranted, recordPeerSync } from '@/services/nearby';
 import { useAppState } from '@/state/app-state';
 
 type Phase = 'unavailable' | 'starting' | 'searching' | 'invited' | 'connecting' | 'confirm' | 'waiting' | 'syncing' | 'done' | 'error';
@@ -69,27 +70,61 @@ export default function NearbyScreen() {
   // Protocol state that must not trigger renders.
   const session = useRef({
     nonce: Crypto.randomUUID(),
+    /** SHA-256 of the nonce, worked out before anyone can connect. */
+    commit: '',
+    /** The device the person chose with Connect or Accept. Messages from any other are ignored. */
     peerId: null as string | null,
     peerName: '',
+    helloSent: false,
+    peerCommit: null as string | null,
+    peerNonce: null as string | null,
     localConfirmed: false,
     peerConfirmed: false,
     sent: false,
     merged: false,
     peerDone: false,
     finished: false,
+    /** Set by the first failure. Nothing more is taken in after it. */
+    closed: false,
+    outbox: Promise.resolve(),
     assembler: new ChunkAssembler(),
   });
 
   function fail(message: string) {
+    const s = session.current;
+    if (s.closed) return;
+    s.closed = true;
     setError(message);
     setPhase('error');
   }
 
-  async function send(m: NearbyMessage) {
-    const mod = loadNearbyModule();
+  /** Sends in order: each message waits until the one before it has gone. */
+  function send(m: NearbyMessage): Promise<void> {
     const s = session.current;
-    if (!mod || !s.peerId) return;
-    await mod.sendText(s.peerId, encodeMessage(m));
+    const sending = s.outbox.then(() => {
+      const mod = loadNearbyModule();
+      if (mod && s.peerId) return mod.sendText(s.peerId, encodeMessage(m));
+    });
+    s.outbox = sending.catch(() => {});
+    return sending;
+  }
+
+  /** Stops over a step that went wrong, and tells the other device why. */
+  function abort(message: string) {
+    fail(message);
+    send({ t: 'error', message })
+      .catch(() => {})
+      .finally(() => loadNearbyModule()?.disconnect().catch(() => {}));
+  }
+
+  /** `hello` goes first, once, with the commitment to this side's nonce. */
+  function sayHello() {
+    const s = session.current;
+    if (s.helloSent) return;
+    s.helloSent = true;
+    send({ t: 'hello', p: PROTOCOL, v: PROTOCOL_VERSION, commit: s.commit, name: deviceName() }).catch(() =>
+      fail("Couldn't reach the other device."),
+    );
   }
 
   function maybeFinish() {
@@ -135,21 +170,45 @@ export default function NearbyScreen() {
     }
   }
 
-  const onMessage = useEffectEvent((text: string) => {
-    const m = decodeMessage(text);
+  const onMessage = useEffectEvent((from: string, text: string) => {
     const s = session.current;
+    if (from !== s.peerId || s.closed || s.finished) return;
+    const m = decodeMessage(text);
     if (!m) return;
+    if (!fitsExchange(s, m)) {
+      abort('The other device sent something out of order. Update both apps and try again.');
+      return;
+    }
     switch (m.t) {
       case 'hello':
         if (m.v !== PROTOCOL_VERSION) {
-          fail('The other device runs a different version of Episodic. Update both apps.');
+          abort('The other device runs a different version of Episodic. Update both apps.');
           return;
         }
+        s.peerCommit = m.commit;
         s.peerName = m.name;
         setPeer((p) => (p ? { ...p, name: m.name } : p));
-        setCode(pairingCode(s.nonce, m.nonce));
-        setPhase('confirm');
+        // The nonce goes out only now that the other side has committed to its own.
+        sayHello();
+        send({ t: 'reveal', nonce: s.nonce }).catch(() => fail("Couldn't reach the other device."));
         return;
+      case 'reveal': {
+        s.peerNonce = m.nonce;
+        const expected = s.peerCommit;
+        commitTo(m.nonce).then(
+          (digest) => {
+            if (s.closed) return;
+            if (digest !== expected) {
+              abort('The other device failed the pairing check, so nothing was synced.');
+              return;
+            }
+            setCode(pairingCode(s.nonce, m.nonce));
+            setPhase('confirm');
+          },
+          () => abort("Couldn't check the other device. Try again."),
+        );
+        return;
+      }
       case 'confirm':
         s.peerConfirmed = true;
         if (s.localConfirmed) startTransfer();
@@ -170,37 +229,45 @@ export default function NearbyScreen() {
 
   const onConnected = useEffectEvent((p: Peer) => {
     const s = session.current;
-    s.peerId = p.peerId;
+    if (p.peerId !== s.peerId) return;
     s.peerName = p.name;
     setPeer(p);
-    setPhase('connecting');
-    send({ t: 'hello', p: PROTOCOL, v: PROTOCOL_VERSION, nonce: s.nonce, name: deviceName() }).catch(() =>
-      fail("Couldn't reach the other device."),
-    );
+    sayHello();
   });
 
-  const onDisconnected = useEffectEvent(() => {
-    if (!session.current.finished) fail('The other device disconnected. Keep both screens on and try again.');
+  const onDisconnected = useEffectEvent((peerId: string) => {
+    const s = session.current;
+    if (peerId === s.peerId && !s.finished) fail('The other device disconnected. Keep both screens on and try again.');
+  });
+
+  const onInvitation = useEffectEvent((p: Peer) => {
+    const chosen = session.current.peerId;
+    // One device at a time: anyone else asking mid-sync is turned away.
+    if (chosen && chosen !== p.peerId) {
+      loadNearbyModule()?.rejectConnection(p.peerId).catch(() => {});
+      return;
+    }
+    setInvite(p);
+    setPhase('invited');
   });
 
   useEffect(() => {
     const mod = loadNearbyModule();
     if (!mod) return;
     const name = deviceName();
+    const s = session.current;
     const unsubscribes = [
       mod.onPeerFound((p) => setPeers((list) => (list.some((x) => x.peerId === p.peerId) ? list : [...list, p]))),
       mod.onPeerLost((p) => setPeers((list) => list.filter((x) => x.peerId !== p.peerId))),
-      mod.onInvitationReceived((p) => {
-        setInvite(p);
-        setPhase('invited');
-      }),
+      mod.onInvitationReceived((p) => onInvitation(p)),
       mod.onConnected((p) => onConnected(p)),
-      mod.onDisconnected(() => onDisconnected()),
-      mod.onTextReceived(({ text }) => onMessage(text)),
+      mod.onDisconnected(({ peerId }) => onDisconnected(peerId)),
+      mod.onTextReceived(({ peerId, text }) => onMessage(peerId, text)),
     ];
     nearbyPermissionsGranted()
-      .then((granted) => {
+      .then(async (granted) => {
         if (!granted) throw new Error('Nearby permissions denied');
+        s.commit = await commitTo(s.nonce);
         return Promise.all([mod.startAdvertise(name), mod.startDiscovery(name)]);
       })
       .then(
@@ -221,6 +288,7 @@ export default function NearbyScreen() {
   }, []);
 
   async function connect(p: Peer) {
+    session.current.peerId = p.peerId;
     setPeer(p);
     setPhase('connecting');
     try {
@@ -232,6 +300,8 @@ export default function NearbyScreen() {
 
   async function accept() {
     if (!invite) return;
+    session.current.peerId = invite.peerId;
+    setPeer(invite);
     setPhase('connecting');
     try {
       await loadNearbyModule()?.acceptConnection(invite.peerId);
@@ -254,10 +324,8 @@ export default function NearbyScreen() {
     else setPhase('waiting');
   }
 
-  async function rejectCode() {
-    await send({ t: 'error', message: "The codes didn't match, so nothing was synced." }).catch(() => {});
-    await loadNearbyModule()?.disconnect().catch(() => {});
-    fail("The codes didn't match, so nothing was synced.");
+  function rejectCode() {
+    abort("The codes didn't match, so nothing was synced.");
   }
 
   const history = loadPeerSyncs();
