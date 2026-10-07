@@ -14,7 +14,7 @@ An app for iPhone, iPad and Android, plus a web version, built with Expo SDK 57 
 | Reminders | Local notifications | One digest per day, planned on the device from cached air dates |
 | Nearby sync | `expo-nearby-connections` | iPhone and iPad sync over Bluetooth or peer-to-peer Wi-Fi (Apple Multipeer Connectivity) |
 | Feedback | `worker/` (Cloudflare Worker) | Turns in-app reports into GitHub issues; also serves a rotatable TMDB token |
-| Accounts and Plus | `supabase/` | Optional accounts: email and password, Google, or Sign in with Apple. Free accounts are one auth row; library tables are Plus-only |
+| Accounts and Plus | `supabase/` | Optional accounts: email and password, Google, or Sign in with Apple, and passkeys in the web app. Free accounts are one auth row; library tables are Plus-only |
 | Website | `site/` (Cloudflare static files) | episodic.aroncreates.com: home page, privacy policy, support, and the page sign-in links land on |
 | Web app | `dist/` from `npm run build:web`, hosted by `site/app.wrangler.jsonc` | app.episodic.aroncreates.com: the same app in a browser, with its library stored in that browser |
 | Web reminders | `worker/src/push.ts` (Cloudflare Worker and D1) | push.episodic.aroncreates.com: delivers the web app's reminders, which the browser encrypts before upload |
@@ -269,6 +269,11 @@ npx supabase config push
    - Its ID and secret are in `.env` as `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`.
    - Sign-in runs in the system browser sheet and comes back through `episodic://auth/callback` (or `/auth/callback` on the web), so the same setup works in Expo Go, development builds, the App Store build and the web. On iPhone, iOS first asks whether Episodic may use "supabase.co" to sign in; that's the standard prompt for browser sign-in. A Supabase custom domain (paid add-on) puts your own domain there and on Google's screen.
 5. **Apple** (`[auth.external.apple]`, off): set `client_id` to your real bundle ID once `app.json` has it, turn it on and push. The native flow doesn't need the 6-monthly secret rotation that web sign-in does. Once the iPhone app offers Google, Apple's guideline 4.8 requires an equally prominent privacy-focused login next to it. Sign in with Apple meets that, so turn it on before submitting.
+6. **Passkeys** (`[auth.passkey]` and `[auth.webauthn]`, beta): the relying party ID is `episodic.aroncreates.com`, named "Episodic", with `https://app.episodic.aroncreates.com` as the only origin. Every passkey belongs to that ID, so changing it later makes all existing passkeys stop working. The dashboard has the same settings under Authentication → Passkeys.
+   - A signed-in account adds passkeys under Settings → Account → Passkeys (`src/app/passkeys.tsx`). Signing in with one needs no email address: the browser asks which account to use. Passkeys can't create an account; people sign up another way first.
+   - The app shows passkeys only when the project reports `passkeys_enabled` and the browser supports them, so they stay hidden until they're turned on here.
+   - Only the web app has them for now. The iPhone and Android apps need a native passkey module and a development build, plus the app's identity on the website: `webcredentials:episodic.aroncreates.com` in Associated Domains with `/.well-known/apple-app-site-association`, and `/.well-known/assetlinks.json` for Android, whose `android:apk-key-hash:…` origin also goes in `rp_origins`.
+   - Passkeys from the real project don't work on localhost. The mock (`scripts/mock-supabase.mjs`) has passkey endpoints for testing the screens locally: its relying party ID is `localhost` and it doesn't check signatures, so a stub for `navigator.credentials` in the browser can stand in for the system prompt.
 
 ## Checks
 

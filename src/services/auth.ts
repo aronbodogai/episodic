@@ -5,7 +5,7 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
-import { authErrorMessage, readAuthRedirect, type AuthErrorLike } from '@/core/auth';
+import { authErrorMessage, passkeyCancelled, readAuthRedirect, type AuthErrorLike } from '@/core/auth';
 import { authStorage, kv } from './kv';
 
 /**
@@ -22,6 +22,8 @@ export interface Account {
   email: string | null;
   createdAt: string;
   provider: AuthProvider;
+  /** Signed in on this device with a passkey, which belongs to the account rather than a provider. */
+  passkey?: boolean;
 }
 
 /** Sign-in methods the Supabase project has turned on. */
@@ -29,6 +31,15 @@ export interface SignInMethods {
   apple: boolean;
   google: boolean;
   email: boolean;
+  passkey: boolean;
+}
+
+/** A passkey on the signed-in account. */
+export interface Passkey {
+  id: string;
+  name: string | null;
+  createdAt: string;
+  lastUsedAt: string | null;
 }
 
 /** An auth error with a message that can be shown as is. `code` is Supabase's error code. */
@@ -112,12 +123,13 @@ function providerOf(user: User): AuthProvider {
   return provider === 'apple' || provider === 'google' ? provider : 'email';
 }
 
-function remember(user: User, provider: AuthProvider, fallbackEmail?: string | null): Account {
+function remember(user: User, provider: AuthProvider, fallbackEmail?: string | null, passkey = false): Account {
   const account: Account = {
     userId: user.id,
     email: user.email || fallbackEmail || null,
     createdAt: user.created_at,
     provider,
+    ...(passkey ? { passkey } : {}),
   };
   kv.set(ACCOUNT_KEY, JSON.stringify(account));
   return account;
@@ -135,10 +147,13 @@ export function loadAccount(): Account | null {
   }
 }
 
-/** The last known methods, so buttons show right away. Everything counts as on until the project says otherwise. */
+/**
+ * The last known methods, so buttons show right away. Everything counts as on until the project
+ * says otherwise, except passkeys, which a project has to turn on.
+ */
 export function cachedSignInMethods(): SignInMethods {
-  const all = { apple: true, google: true, email: true };
-  if (!accountsConfigured()) return { apple: false, google: false, email: false };
+  const all = { apple: true, google: true, email: true, passkey: false };
+  if (!accountsConfigured()) return { apple: false, google: false, email: false, passkey: false };
   try {
     const raw = kv.get(METHODS_KEY);
     return raw ? { ...all, ...(JSON.parse(raw) as Partial<SignInMethods>) } : all;
@@ -152,11 +167,15 @@ export async function fetchSignInMethods(): Promise<SignInMethods> {
   if (!url || !publishableKey) return cachedSignInMethods();
   const res = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: publishableKey } });
   if (!res.ok) throw new Error(`Auth settings returned ${res.status}`);
-  const { external = {} } = (await res.json()) as { external?: Record<string, boolean> };
+  const { external = {}, passkeys_enabled } = (await res.json()) as {
+    external?: Record<string, boolean>;
+    passkeys_enabled?: boolean;
+  };
   const methods: SignInMethods = {
     apple: Boolean(external.apple),
     google: Boolean(external.google),
     email: Boolean(external.email),
+    passkey: Boolean(passkeys_enabled),
   };
   kv.set(METHODS_KEY, JSON.stringify(methods));
   return methods;
@@ -201,6 +220,55 @@ export async function signInWithGoogle(): Promise<Account | null> {
   const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
   if (result.type !== 'success') return null;
   return (await finishRedirect(result.url, data.flowId)).account;
+}
+
+/**
+ * Passkeys work in browsers for now: the iPhone and Android apps would need a native passkey
+ * module, and the app's identity linked to the website (Associated Domains, Digital Asset Links).
+ */
+export function passkeysSupported(): boolean {
+  return Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.PublicKeyCredential === 'function';
+}
+
+/**
+ * Signs in with a passkey from the browser or a password manager. The person picks the account
+ * in the browser's prompt, so no email address is needed. Returns null when they cancel.
+ */
+export async function signInWithPasskey(): Promise<Account | null> {
+  const { data, error } = await supabase().auth.signInWithPasskey();
+  if (error) {
+    if (passkeyCancelled(error)) return null;
+    throw failure(error);
+  }
+  if (!data.user) throw new AuthFailure("Sign-in didn't finish. Try again.");
+  return remember(data.user, providerOf(data.user), null, true);
+}
+
+export async function listPasskeys(): Promise<Passkey[]> {
+  const { data, error } = await supabase().auth.passkey.list();
+  if (error) throw failure(error);
+  return data.map((p) => ({
+    id: p.id,
+    name: p.friendly_name || null,
+    createdAt: p.created_at,
+    lastUsedAt: p.last_used_at ?? null,
+  }));
+}
+
+/** Saves a new passkey for the signed-in account. Returns false when the person cancels. */
+export async function addPasskey(): Promise<boolean> {
+  const { error } = await supabase().auth.registerPasskey();
+  if (error) {
+    if (passkeyCancelled(error)) return false;
+    throw failure(error);
+  }
+  return true;
+}
+
+/** Stops a passkey from signing in. The browser or password manager keeps its copy until the person deletes it there. */
+export async function removePasskey(id: string): Promise<void> {
+  const { error } = await supabase().auth.passkey.delete({ passkeyId: id });
+  if (error) throw failure(error);
 }
 
 /** A finished redirect. `recovery` is true for a password reset link, which still needs a new password. */

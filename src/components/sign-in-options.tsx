@@ -10,15 +10,17 @@ import {
   appleSignInAvailable,
   cachedSignInMethods,
   fetchSignInMethods,
+  passkeysSupported,
   signInWithApple,
   signInWithGoogle,
+  signInWithPasskey,
   type Account,
-  type AuthProvider,
 } from '@/services/auth';
 
-export function providerLabel(provider: AuthProvider): string {
-  if (provider === 'apple') return 'Signed in with Apple';
-  if (provider === 'google') return 'Signed in with Google';
+export function providerLabel(account: Account): string {
+  if (account.passkey) return 'Signed in with a passkey';
+  if (account.provider === 'apple') return 'Signed in with Apple';
+  if (account.provider === 'google') return 'Signed in with Google';
   return 'Signed in with email';
 }
 
@@ -56,15 +58,16 @@ function GoogleButton({ onPress, loading, disabled }: { onPress: () => void; loa
 }
 
 /**
- * Sign in with Apple, Google or email. Apple comes first and at the same size as Google,
- * which App Review expects when an app offers another social login (guideline 4.8).
- * Buttons for methods the Supabase project hasn't turned on are left out.
+ * Sign in with Apple, Google, email or a passkey. Apple comes first and at the same size as
+ * Google, which App Review expects when an app offers another social login (guideline 4.8).
+ * Buttons for methods the Supabase project hasn't turned on are left out. A passkey only signs
+ * in to an account that already has one, so it comes last.
  */
 export function SignInOptions({ onSignedIn, onEmail }: { onSignedIn: (account: Account) => void; onEmail: () => void }) {
   const scheme = useColorScheme();
   const [methods, setMethods] = useState(cachedSignInMethods);
   const [appleReady, setAppleReady] = useState(false);
-  const [busy, setBusy] = useState<'apple' | 'google' | null>(null);
+  const [busy, setBusy] = useState<'apple' | 'google' | 'passkey' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -72,7 +75,7 @@ export function SignInOptions({ onSignedIn, onEmail }: { onSignedIn: (account: A
     fetchSignInMethods().then(setMethods, () => {});
   }, []);
 
-  async function run(kind: 'apple' | 'google', signIn: () => Promise<Account | null>) {
+  async function run(kind: 'apple' | 'google' | 'passkey', signIn: () => Promise<Account | null>) {
     setBusy(kind);
     setError(null);
     try {
@@ -88,7 +91,8 @@ export function SignInOptions({ onSignedIn, onEmail }: { onSignedIn: (account: A
   }
 
   const showApple = methods.apple && appleReady;
-  if (!showApple && !methods.google && !methods.email) return null;
+  const showPasskey = methods.passkey && passkeysSupported();
+  if (!showApple && !methods.google && !methods.email && !showPasskey) return null;
 
   return (
     <View style={styles.root}>
@@ -111,6 +115,15 @@ export function SignInOptions({ onSignedIn, onEmail }: { onSignedIn: (account: A
         <GoogleButton loading={busy === 'google'} disabled={busy === 'apple'} onPress={() => run('google', signInWithGoogle)} />
       ) : null}
       {methods.email ? <Button title="Continue with email" variant="secondary" onPress={onEmail} disabled={busy !== null} /> : null}
+      {showPasskey ? (
+        <Button
+          title="Sign in with a passkey"
+          variant="secondary"
+          loading={busy === 'passkey'}
+          disabled={busy !== null}
+          onPress={() => run('passkey', signInWithPasskey)}
+        />
+      ) : null}
       {error ? <Notice text={error} tone="error" /> : null}
     </View>
   );

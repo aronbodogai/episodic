@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { confirmAction } from '@/components/confirm';
 import { onThisDevice } from '@/components/format';
 import { goBack } from '@/components/nav';
 import { providerLabel } from '@/components/sign-in-options';
 import { Button, Group, Notice, Row, Screen, Section } from '@/components/ui';
-import { deleteAccount, signOut } from '@/services/auth';
+import { cachedSignInMethods, deleteAccount, fetchSignInMethods, passkeysSupported, signOut } from '@/services/auth';
 import { forgetCloudSync } from '@/services/cloud-sync';
 import { unlinkAlerts } from '@/services/reminders';
 import { PLUS_ENABLED } from '@/services/config';
@@ -16,6 +16,11 @@ export default function AccountScreen() {
   const { account, setAccount, plus } = useAppState();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [methods, setMethods] = useState(cachedSignInMethods);
+
+  useEffect(() => {
+    if (passkeysSupported()) fetchSignInMethods().then(setMethods, () => {});
+  }, []);
 
   if (!account) {
     return (
@@ -26,6 +31,8 @@ export default function AccountScreen() {
     );
   }
   const email = account.email;
+  const canChangePassword = account.provider === 'email' && Boolean(email);
+  const showPasskeys = methods.passkey && passkeysSupported();
 
   async function onSignOut() {
     if (!(await confirmAction('Sign out?', `Your library stays ${onThisDevice}.`, 'Sign out'))) return;
@@ -63,7 +70,7 @@ export default function AccountScreen() {
     <Screen>
       <Section>
         <Group>
-          <Row title={email ?? 'Apple account'} subtitle={providerLabel(account.provider)} />
+          <Row title={email ?? 'Apple account'} subtitle={providerLabel(account)} />
           {plus ? (
             <Row title="Plan" value="Plus" onPress={() => router.push('/sync')} chevron />
           ) : PLUS_ENABLED ? (
@@ -72,15 +79,18 @@ export default function AccountScreen() {
         </Group>
       </Section>
 
-      {account.provider === 'email' && email ? (
+      {canChangePassword || showPasskeys ? (
         <Section>
           <Group>
-            <Row
-              title="Change password"
-              onPress={() => router.push({ pathname: '/auth/reset', params: { email } })}
-              chevron
-              disabled={busy}
-            />
+            {canChangePassword ? (
+              <Row
+                title="Change password"
+                onPress={() => router.push({ pathname: '/auth/reset', params: { email } })}
+                chevron
+                disabled={busy}
+              />
+            ) : null}
+            {showPasskeys ? <Row title="Passkeys" onPress={() => router.push('/passkeys')} chevron disabled={busy} /> : null}
           </Group>
         </Section>
       ) : null}

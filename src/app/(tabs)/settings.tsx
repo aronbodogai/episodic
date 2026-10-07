@@ -18,7 +18,7 @@ export default function SettingsScreen() {
           {account ? (
             <Row
               title={account.email ?? 'Your account'}
-              subtitle={providerLabel(account.provider)}
+              subtitle={providerLabel(account)}
               onPress={() => router.push('/account')}
               chevron
             />

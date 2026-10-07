@@ -73,6 +73,7 @@ export default function RootLayout() {
               <Stack.Screen name="auth/reset" options={{ title: 'Reset password' }} />
               <Stack.Screen name="auth/callback" options={{ title: 'Sign in', headerBackVisible: false }} />
               <Stack.Screen name="account" options={{ title: 'Account' }} />
+              <Stack.Screen name="passkeys" options={{ title: 'Passkeys' }} />
             </Stack>
           </AppStateProvider>
         </SQLiteProvider>

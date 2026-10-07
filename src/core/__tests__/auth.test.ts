@@ -1,4 +1,4 @@
-import { authErrorMessage, codeProblem, emailProblem, passwordProblem, readAuthRedirect } from '../auth';
+import { authErrorMessage, codeProblem, emailProblem, passkeyCancelled, passwordProblem, readAuthRedirect } from '../auth';
 
 describe('emailProblem', () => {
   it('accepts an address with surrounding spaces', () => {
@@ -66,10 +66,26 @@ describe('readAuthRedirect', () => {
   });
 });
 
+describe('passkeyCancelled', () => {
+  it('treats a closed or timed-out prompt as cancelled, not as an error', () => {
+    expect(passkeyCancelled({ name: 'NotAllowedError', code: 'ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY' })).toBe(true);
+    expect(passkeyCancelled({ name: 'AbortError', code: 'ERROR_CEREMONY_ABORTED' })).toBe(true);
+    expect(passkeyCancelled({ code: 'webauthn_verification_failed', status: 400 })).toBe(false);
+  });
+});
+
 describe('authErrorMessage', () => {
   it('maps known Supabase codes', () => {
     expect(authErrorMessage({ code: 'invalid_credentials', message: 'Invalid login credentials' })).toBe('Wrong email or password.');
     expect(authErrorMessage({ code: 'otp_expired' })).toMatch(/send a new code/);
+  });
+
+  it('explains passkey failures from Supabase and from the browser prompt', () => {
+    expect(authErrorMessage({ code: 'webauthn_challenge_expired' })).toBe('That took too long. Try again.');
+    expect(authErrorMessage({ name: 'InvalidStateError', code: 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED' })).toMatch(
+      /already has a passkey/,
+    );
+    expect(authErrorMessage({ name: 'SecurityError', code: 'ERROR_INVALID_RP_ID' })).toBe("Passkeys don't work at this address.");
   });
 
   it('explains network failures', () => {

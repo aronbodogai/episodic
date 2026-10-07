@@ -4,6 +4,7 @@
 // "Continue with Google" lands on a fake account chooser instead of Google.
 // Cloud sync (Plus): every account has Plus except emails starting with "free". The cloud
 // library keeps the same newest-change-wins rule as public.sync_push in supabase/migrations.
+// Passkeys are stored as the browser sends them and never checked cryptographically.
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 
@@ -19,6 +20,8 @@ const authCodes = new Map(); // code -> { email, challenge, method }
 const mail = [];
 const cloud = new Map(); // user id -> { tracked: Map, watched_episodes: Map }
 const calendars = new Map(); // user id -> { token, ics }
+const passkeys = new Map(); // credential id -> { id, email, friendly_name, created_at, last_used_at }
+const challenges = new Map(); // challenge id -> { kind, email }
 let lastStamp = 0;
 
 const now = () => new Date().toISOString();
@@ -139,8 +142,80 @@ const emailOf = (body) => String(body.email ?? '').trim().toLowerCase();
 const routes = {
   'GET /auth/v1/settings': () => [
     200,
-    { external: { email: true, google: true, apple: true }, disable_signup: false, mailer_autoconfirm: false },
+    { external: { email: true, google: true, apple: true }, disable_signup: false, mailer_autoconfirm: false, passkeys_enabled: true },
   ],
+
+  'POST /auth/v1/passkeys/registration/options': ({ user }) => {
+    if (!user) return fail(401, 'no_authorization', 'This endpoint requires a valid Bearer token');
+    const challengeId = randomUUID();
+    challenges.set(challengeId, { kind: 'registration', email: user.email });
+    const existing = [...passkeys.entries()].filter(([, p]) => p.email === user.email);
+    return [
+      200,
+      {
+        challenge_id: challengeId,
+        expires_at: Math.floor(Date.now() / 1000) + 300,
+        options: {
+          challenge: b64url(randomBytes(32)),
+          rp: { name: 'Episodic', id: 'localhost' },
+          user: { id: b64url(user.id), name: user.email, displayName: user.email },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+          timeout: 60000,
+          attestation: 'none',
+          authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
+          excludeCredentials: existing.map(([credentialId]) => ({ type: 'public-key', id: credentialId })),
+        },
+      },
+    ];
+  },
+
+  'POST /auth/v1/passkeys/registration/verify': ({ user, body }) => {
+    const challenge = challenges.get(body.challenge_id);
+    challenges.delete(body.challenge_id);
+    if (!user || challenge?.kind !== 'registration' || challenge.email !== user.email) {
+      return fail(400, 'webauthn_verification_failed', 'Passkey verification failed');
+    }
+    if (passkeys.has(body.credential?.id)) return fail(422, 'webauthn_credential_exists', 'Passkey already registered');
+    const passkey = { id: randomUUID(), email: user.email, friendly_name: 'Mock passkey', created_at: now(), last_used_at: null };
+    passkeys.set(body.credential.id, passkey);
+    return [200, { id: passkey.id, friendly_name: passkey.friendly_name, created_at: passkey.created_at }];
+  },
+
+  'POST /auth/v1/passkeys/authentication/options': () => {
+    const challengeId = randomUUID();
+    challenges.set(challengeId, { kind: 'authentication' });
+    return [
+      200,
+      {
+        challenge_id: challengeId,
+        expires_at: Math.floor(Date.now() / 1000) + 300,
+        options: { challenge: b64url(randomBytes(32)), rpId: 'localhost', timeout: 60000, userVerification: 'preferred', allowCredentials: [] },
+      },
+    ];
+  },
+
+  'POST /auth/v1/passkeys/authentication/verify': ({ body }) => {
+    const challenge = challenges.get(body.challenge_id);
+    challenges.delete(body.challenge_id);
+    const passkey = passkeys.get(body.credential?.id);
+    const user = passkey && users.get(passkey.email);
+    if (challenge?.kind !== 'authentication' || !user) return fail(400, 'webauthn_verification_failed', 'Passkey verification failed');
+    passkey.last_used_at = now();
+    return [200, session(user)];
+  },
+
+  'GET /auth/v1/passkeys': ({ user }) => {
+    if (!user) return fail(401, 'no_authorization', 'This endpoint requires a valid Bearer token');
+    const mine = [...passkeys.values()].filter((p) => p.email === user.email);
+    return [200, mine.map(({ id, friendly_name, created_at, last_used_at }) => ({ id, friendly_name, created_at, last_used_at }))];
+  },
+
+  'DELETE /auth/v1/passkeys/:id': ({ user, params }) => {
+    const entry = [...passkeys.entries()].find(([, p]) => p.id === params.id && p.email === user?.email);
+    if (!entry) return fail(404, 'passkey_not_found', 'Passkey not found');
+    passkeys.delete(entry[0]);
+    return [200, {}];
+  },
 
   'POST /auth/v1/signup': ({ body, query }) => {
     const email = emailOf(body);
@@ -370,9 +445,10 @@ createServer(async (req, res) => {
   }
   const token = (req.headers.authorization ?? '').replace(/^Bearer /i, '');
   const email = accessTokens.get(token);
-  const handler = routes[`${req.method} ${url.pathname}`];
+  const id = /^\/auth\/v1\/passkeys\/([\w-]+)$/.exec(url.pathname)?.[1];
+  const handler = routes[`${req.method} ${url.pathname}`] ?? (id ? routes[`${req.method} /auth/v1/passkeys/:id`] : undefined);
   const [status, payload, type = 'application/json', headers = {}] = handler
-    ? handler({ body, query: url.searchParams, token, user: email ? users.get(email) : null })
+    ? handler({ body, query: url.searchParams, token, user: email ? users.get(email) : null, params: { id } })
     : fail(404, 'not_found', `No mock for ${req.method} ${url.pathname}`);
   const grant = url.searchParams.get('grant_type');
   console.log(`${req.method} ${url.pathname}${grant ? ` (${grant})` : ''} -> ${status}`);

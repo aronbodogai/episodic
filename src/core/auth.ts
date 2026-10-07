@@ -66,12 +66,20 @@ export function readAuthRedirect(url: string): AuthRedirect | null {
   return null;
 }
 
-/** The parts of a Supabase AuthError the messages depend on. */
+/** The parts of a Supabase AuthError, or a WebAuthnError from a passkey prompt, the messages depend on. */
 export interface AuthErrorLike {
   code?: string;
   status?: number;
   name?: string;
   message?: string;
+}
+
+/**
+ * Whether the person closed the passkey prompt or let it time out. Browsers report both as
+ * NotAllowedError; starting another prompt aborts the one before.
+ */
+export function passkeyCancelled(error: AuthErrorLike): boolean {
+  return error.name === 'NotAllowedError' || error.code === 'ERROR_CEREMONY_ABORTED';
 }
 
 const MESSAGES: Record<string, string> = {
@@ -93,6 +101,15 @@ const MESSAGES: Record<string, string> = {
   flow_state_not_found: 'Sign-in was interrupted. Try again.',
   session_not_found: 'Your session ended. Sign in again.',
   refresh_token_not_found: 'Your session ended. Sign in again.',
+  passkey_disabled: "Passkeys aren't available right now.",
+  too_many_passkeys: 'Your account has as many passkeys as it can hold. Remove one first.',
+  webauthn_challenge_expired: 'That took too long. Try again.',
+  webauthn_credential_exists: 'That passkey is already on your account.',
+  webauthn_verification_failed: "That passkey didn't work. If you removed it from your account, sign in another way.",
+  // From the browser's passkey prompt rather than Supabase.
+  ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED: 'Your password manager already has a passkey for this account.',
+  ERROR_INVALID_DOMAIN: "Passkeys don't work at this address.",
+  ERROR_INVALID_RP_ID: "Passkeys don't work at this address.",
 };
 
 export function authErrorMessage(error: AuthErrorLike | null | undefined): string {
