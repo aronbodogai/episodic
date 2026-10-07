@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/episodic.icon",
-      "bundleIdentifier": "com.example.episodic",
+      "bundleIdentifier": "com.aroncreates.episodic",
       "supportsTablet": true,
       "usesAppleSignIn": true,
       "infoPlist": {
@@ -17,7 +17,7 @@
       }
     },
     "android": {
-      "package": "com.example.episodic",
+      "package": "com.aroncreates.episodic",
       "adaptiveIcon": {
         "backgroundColor": "#B0216A",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

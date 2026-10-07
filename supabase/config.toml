@@ -348,11 +348,11 @@ client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
 skip_nonce_check = false
 
-# Apple: native Sign in with Apple only needs the app's bundle ID as client_id. Turn it on once
-# ios.bundleIdentifier in app.json is your real ID instead of com.example.episodic.
+# Apple: native Sign in with Apple only needs the app's bundle ID as client_id. Turn it on once the
+# iPhone app is built and the App ID has the Sign in with Apple capability.
 [auth.external.apple]
 enabled = false
-client_id = ""
+client_id = "com.aroncreates.episodic"
 # DO NOT commit your OAuth provider secret to git. Use environment variable substitution instead:
 secret = "env(SUPABASE_AUTH_EXTERNAL_APPLE_SECRET)"
 # Overrides the default auth callback URL derived from auth.external_url.

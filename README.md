@@ -95,6 +95,28 @@ New seasons and shows that ended or were cancelled, sent by the push server (`wo
 
    Expo Go is enough for most of the app, including email and Google sign-in. Nearby sync and Sign in with Apple need a development build (see below).
 
+## Phone builds (EAS)
+
+EAS builds the apps in Expo's cloud, so no Mac or Android Studio is needed. The app ID is `com.aroncreates.episodic` on both platforms (`ios.bundleIdentifier` and `android.package` in `app.json`); it can't change once the app is in a store.
+
+Once, with a free Expo account:
+
+```bash
+npx eas-cli@latest login
+```
+
+```bash
+npx eas-cli@latest init
+```
+
+`init` creates the EAS project and adds its ID to `app.json`.
+
+`eas.json` has three profiles, each reading the EAS environment of the same name:
+
+- `development`: a development build (`expo-dev-client`). It loads the JavaScript from `npx expo start` on your computer, so it uses your local `.env` and reloads as you edit. The phone and the computer need to be on the same Wi-Fi.
+- `preview`: a standalone build for testing (an APK on Android). It bundles the JavaScript in the cloud, where `.env` doesn't exist (it's gitignored), so the `EXPO_PUBLIC_` values have to be EAS environment variables in the `preview` environment first. Only the `EXPO_PUBLIC_` ones: the Google sign-in secret in `.env` is for Supabase and must stay off the phone.
+- `production`: store builds, with the build number counted up by EAS. Its variables go in the `production` environment.
+
 ## Building for iPhone (no Mac needed)
 
 Apple Developer Program membership ($99/year) is required, even to install development builds on your own phone.
@@ -111,8 +133,6 @@ npx eas-cli@latest build --platform ios
 npx eas-cli@latest submit --platform ios
 ```
 
-Before the first build, change `ios.bundleIdentifier` in `app.json` (currently `com.example.episodic`) to your own reverse-DNS ID.
-
 ## Android
 
 The same code builds for Android. What differs:
@@ -123,13 +143,19 @@ The same code builds for Android. What differs:
 - Sign in with Apple is hidden. Google and email work as on iPhone.
 - `android.blockedPermissions` in `app.json` removes permissions the app doesn't use (camera, microphone, storage, drawing over other apps), so the Play listing stays short.
 
-To try it on a phone, open it in Expo Go for Android with `npx expo start`, or build an APK you can install directly:
+No paid account is needed to install builds on your own phone. A development build, installed from the QR code EAS shows when it's done (allow installs from your browser when Android asks):
 
 ```bash
-npx eas-cli@latest build --platform android --profile preview
+npx eas-cli@latest build --profile development --platform android
 ```
 
-EAS builds don't get `.env` (it's gitignored), so add the `EXPO_PUBLIC_` values as EAS environment variables first. Before the first build, change `android.package` in `app.json` (currently `com.example.episodic`) to your own reverse-DNS ID: like the iOS bundle ID, it can't change once the app is published.
+Then run `npx expo start` and open the project from the development build. For a standalone APK that works away from your computer, after adding the EAS variables (see Phone builds):
+
+```bash
+npx eas-cli@latest build --profile preview --platform android
+```
+
+EAS makes the app's signing key on the first Android build and keeps it. Store builds have to stay signed with it, so don't delete it from the project's credentials.
 
 ## Icon and splash
 
@@ -365,7 +391,7 @@ What the web build can't cover: nearby sync, notifications, Sign in with Apple, 
 
 ## Before Google Play
 
-- [ ] Set the real `android.package` in `app.json` and create the app in the Google Play Console (one-time $25 developer fee).
+- [ ] Create the app in the Google Play Console (one-time $25 developer fee) for `com.aroncreates.episodic`.
 - [ ] Fill in Play's Data safety form like the App Store privacy labels, and add Android to the privacy policy: the location permission is only used to find nearby devices for sync on Android 12 and older, and Android backups to Google include the library.
 - [ ] Test reminders, Google sign-in and nearby sync on real Android devices. Nothing has run on Android hardware yet.
 
