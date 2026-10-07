@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 
 import { publishCalendar } from '@/services/calendar';
 import { isNotPlus, syncNow } from '@/services/cloud-sync';
+import { linkAlerts } from '@/services/reminders';
 import { useAppState } from '@/state/app-state';
 
 /** While the app is open, checks this often for changes from other devices. */
@@ -14,7 +15,8 @@ const DEBOUNCE_MS = 2000;
 /**
  * Keeps a Plus account's library in sync: on launch, when the app comes back to the foreground,
  * shortly after each change on this device, and every minute while it's open. Devices that
- * publish the Plus calendar feed update it after each round, when it changed.
+ * publish the Plus calendar feed update it after each round, when it changed, and browsers that
+ * allow notifications stay linked to the account for Plus alerts.
  */
 export function CloudSync() {
   const db = useSQLiteContext();
@@ -26,7 +28,7 @@ export function CloudSync() {
     if (!account || !plus) return;
     syncedVersion.current = libraryVersion;
     syncNow(db, account, libraryChanged)
-      .then(() => publishCalendar(db))
+      .then(() => Promise.all([publishCalendar(db), linkAlerts()]))
       .catch((error: unknown) => {
         if (isNotPlus(error)) setPlus(false);
         // Otherwise offline or a server hiccup: the next round tries again.

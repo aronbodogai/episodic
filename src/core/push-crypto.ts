@@ -62,9 +62,11 @@ export async function encryptPush(
   const sender =
     options.sender ?? ((await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])) as CryptoKeyPair);
   const salt = options.salt ?? crypto.getRandomValues(new Uint8Array(16));
-  const senderPublic = new Uint8Array(await crypto.subtle.exportKey('raw', sender.publicKey));
+  const senderPublic = new Uint8Array((await crypto.subtle.exportKey('raw', sender.publicKey)) as ArrayBuffer);
   const receiver = await crypto.subtle.importKey('raw', keys.p256dh as BufferSource, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
-  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: receiver }, sender.privateKey, 256));
+  // The push server compiles this with Cloudflare's types, which spell the algorithm differently; the runtime is the same.
+  const ecdh = { name: 'ECDH', public: receiver } as unknown as Parameters<typeof crypto.subtle.deriveBits>[0];
+  const shared = new Uint8Array(await crypto.subtle.deriveBits(ecdh, sender.privateKey, 256));
 
   const ikm = await hkdf(keys.auth, shared, concat(text('WebPush: info\0'), keys.p256dh, senderPublic), 32);
   const cek = await hkdf(salt, ikm, text('Content-Encoding: aes128gcm\0'), 16);

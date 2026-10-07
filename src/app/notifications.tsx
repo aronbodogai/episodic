@@ -8,6 +8,7 @@ import { Button, Group, Notice, Row, Screen, Section, ToggleRow, Txt } from '@/c
 import { Spacing } from '@/constants/theme';
 import type { ReminderPrefs } from '@/core/digest';
 import { useTheme } from '@/hooks/use-theme';
+import { loadAlertSettings, saveAlertSettings, type AlertSettings } from '@/services/alerts';
 import { PLUS_ENABLED } from '@/services/config';
 import {
   ensureNotificationPermission,
@@ -22,18 +23,26 @@ import { useAppState } from '@/state/app-state';
 
 const TIMES = [7, 8, 9, 12, 18, 20];
 
+/** Where Plus alerts arrive, which so far is only browsers. */
+const ALERTS_FOOTER =
+  Platform.OS === 'web'
+    ? 'Our server checks your shows every day and alerts this browser, even when Episodic is closed.'
+    : 'Our server checks your shows every day and alerts the browsers where you use Episodic with notifications allowed. This app gets them in a later version.';
+
 /** Where people change notification permission on each platform. */
 const SYSTEM_SETTINGS = Platform.select({ web: "your browser's site settings", android: 'Android Settings', default: 'iOS Settings' });
 
 export default function NotificationsScreen() {
   const db = useSQLiteContext();
   const theme = useTheme();
-  const { settings, updateSettings } = useAppState();
+  const { settings, updateSettings, account, plus } = useAppState();
+  const [alerts, setAlerts] = useState<AlertSettings | null>(null);
   const [permission, setPermission] = useState<PermissionState | null>(null);
   const [test, setTest] = useState<'sending' | 'sent' | 'failed' | null>(null);
   const support = reminderSupport();
 
   useFocusEffect(() => {
+    if (plus) loadAlertSettings().then(setAlerts, () => setAlerts(null));
     notificationPermission().then(setPermission, () => setPermission(null));
   });
 
@@ -50,6 +59,14 @@ export default function NotificationsScreen() {
     const granted = await ensureNotificationPermission();
     setPermission(await notificationPermission());
     if (granted) rescheduleReminders(db, settings).catch(() => {});
+  }
+
+  function setAlert(patch: Partial<AlertSettings>) {
+    if (!account || !alerts) return;
+    const before = alerts;
+    const next = { ...alerts, ...patch };
+    setAlerts(next);
+    saveAlertSettings(account, next).catch(() => setAlerts(before));
   }
 
   async function sendTest() {
@@ -134,7 +151,24 @@ export default function NotificationsScreen() {
         </Group>
       </Section>
 
-      {PLUS_ENABLED ? (
+      {plus ? (
+        <Section title="Plus alerts" footer={ALERTS_FOOTER}>
+          <Group>
+            <ToggleRow
+              title="New season announced"
+              value={alerts?.newSeasons ?? true}
+              onValueChange={(v) => setAlert({ newSeasons: v })}
+              disabled={!alerts}
+            />
+            <ToggleRow
+              title="Show ended or cancelled"
+              value={alerts?.endings ?? true}
+              onValueChange={(v) => setAlert({ endings: v })}
+              disabled={!alerts}
+            />
+          </Group>
+        </Section>
+      ) : PLUS_ENABLED ? (
         <Section footer="These need a server that knows your library, so they come with Plus.">
           <Group>
             <ToggleRow title="New season announced" badge="PLUS" value={false} onValueChange={() => {}} disabled />

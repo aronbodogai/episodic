@@ -72,6 +72,11 @@ export async function rescheduleReminders(db: SQLiteDatabase, settings: Settings
   return plans.length;
 }
 
+/** Plus alerts reach browsers by web push. The phone apps don't receive them yet, so there's nothing to link. */
+export async function linkAlerts(): Promise<void> {}
+
+export async function unlinkAlerts(): Promise<void> {}
+
 /** Shows the sample notification in a couple of seconds. */
 export async function sendTestReminder(): Promise<void> {
   await Notifications.scheduleNotificationAsync({

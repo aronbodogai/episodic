@@ -8,6 +8,7 @@ import { providerLabel } from '@/components/sign-in-options';
 import { Button, Group, Notice, Row, Screen, Section } from '@/components/ui';
 import { deleteAccount, signOut } from '@/services/auth';
 import { forgetCloudSync } from '@/services/cloud-sync';
+import { unlinkAlerts } from '@/services/reminders';
 import { PLUS_ENABLED } from '@/services/config';
 import { useAppState } from '@/state/app-state';
 
@@ -29,6 +30,7 @@ export default function AccountScreen() {
   async function onSignOut() {
     if (!(await confirmAction('Sign out?', `Your library stays ${onThisDevice}.`, 'Sign out'))) return;
     setBusy(true);
+    await unlinkAlerts().catch(() => {});
     await signOut().catch(() => {});
     forgetCloudSync();
     setAccount(null);
@@ -46,6 +48,7 @@ export default function AccountScreen() {
     setBusy(true);
     setError(null);
     try {
+      await unlinkAlerts().catch(() => {});
       await deleteAccount();
       forgetCloudSync();
       setAccount(null);

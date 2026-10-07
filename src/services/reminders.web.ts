@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { base64url, encryptPush, fromBase64url } from '@/core/push-crypto';
 
+import { cloudClient } from './auth';
 import { kv } from './kv';
 import { planReminders, TEST_REMINDER } from './reminder-plan';
 import type { Settings } from './settings';
@@ -15,6 +16,7 @@ import type { Settings } from './settings';
 
 const PUSH_URL = (process.env.EXPO_PUBLIC_PUSH_URL ?? '').replace(/\/+$/, '');
 const UPLOADED_KEY = 'push-uploaded';
+const LINKED_KEY = 'push-linked';
 /** Uploads again at least daily, in case the server lost something. */
 const REFRESH_MS = 24 * 60 * 60 * 1000;
 
@@ -115,6 +117,36 @@ export async function rescheduleReminders(db: SQLiteDatabase, settings: Settings
   await post('/schedule', 'PUT', { endpoint: sub.endpoint, reminders });
   kv.set(UPLOADED_KEY, `${current} ${Date.now()}`);
   return plans.length;
+}
+
+/**
+ * Plus: lets the push server send this browser the account's alerts (new seasons, endings).
+ * Runs after cloud sync, and asks Supabase again at most once a day.
+ */
+export async function linkAlerts(): Promise<void> {
+  if (reminderSupport() !== 'supported' || Notification.permission !== 'granted') return;
+  const sub = await subscription();
+  const p256dh = sub.getKey('p256dh');
+  const auth = sub.getKey('auth');
+  if (!p256dh || !auth) return;
+  const marker = `${sub.endpoint} ${new Date().toISOString().slice(0, 10)}`;
+  if (kv.get(LINKED_KEY) === marker) return;
+  const { error } = await cloudClient().rpc('register_push_target', {
+    target_endpoint: sub.endpoint,
+    target_p256dh: base64url(new Uint8Array(p256dh)),
+    target_auth: base64url(new Uint8Array(auth)),
+  });
+  if (error) throw new Error(error.message);
+  kv.set(LINKED_KEY, marker);
+}
+
+/** Before signing out: this browser stops getting the account's alerts. */
+export async function unlinkAlerts(): Promise<void> {
+  kv.remove(LINKED_KEY);
+  if (reminderSupport() !== 'supported') return;
+  const registration = await navigator.serviceWorker.getRegistration('/push-sw.js');
+  const sub = await registration?.pushManager.getSubscription();
+  if (sub) await cloudClient().rpc('unregister_push_target', { target_endpoint: sub.endpoint });
 }
 
 /** Sends the sample notification through the push server right away. */

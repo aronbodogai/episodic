@@ -1,10 +1,12 @@
-import { d1Store } from './push-store.ts';
+import { checkShows, forgetTarget, subscriptionId, type AlertDeps } from './alerts.ts';
+import { d1ShowStates, d1Store } from './push-store.ts';
 import { fromBase64url, vapidAuthorization, vapidPublicKey } from './vapid.ts';
 
 /**
- * Delivers the web app's reminders. The web app uploads them already encrypted for its own
- * browser (src/core/push-crypto.ts in the app), so this server only keeps push addresses,
- * delivery times and messages it can't read. A cron trigger sends what's due every five minutes.
+ * Delivers the web app's reminders and Plus alerts. The web app uploads reminders already
+ * encrypted for its own browser (src/core/push-crypto.ts in the app), so this server only keeps
+ * push addresses, delivery times and messages it can't read. Plus alerts (alerts.ts) join the
+ * same queue. A cron trigger sends what's due every minute, and checks shows every ten.
  *
  * Routes:
  *   GET    /key       the public key browsers subscribe with
@@ -26,8 +28,10 @@ export interface DueReminder extends Reminder {
 }
 
 export interface PushStore {
-  /** Replaces everything stored for one browser. An empty list forgets it. */
+  /** Replaces one browser's reminders; its queued alerts stay. */
   replace(subscription: string, endpoint: string, reminders: Reminder[], now: number): Promise<void>;
+  /** Queues Plus alerts for one browser. */
+  enqueue(subscription: string, endpoint: string, alerts: Reminder[], now: number): Promise<void>;
   forget(subscription: string): Promise<void>;
   due(now: number, limit: number): Promise<DueReminder[]>;
   delivered(subscription: string, at: number): Promise<void>;
@@ -46,6 +50,8 @@ export interface PushDeps {
   VAPID_SUBJECT: string;
   PUSH_LIMITER: RateLimiter;
   fetch: typeof fetch;
+  /** Tells Supabase a browser is gone, so it stops getting Plus alerts. */
+  forgetTarget?: (endpoint: string) => Promise<void>;
 }
 
 export const LIMITS = {
@@ -61,6 +67,8 @@ export const LIMITS = {
 const TTL = 12 * 60 * 60;
 /** Reminders that couldn't be delivered within 12 hours are dropped. */
 const STALE_MS = TTL * 1000;
+/** Workers Free allows 50 outgoing requests per run; what doesn't fit goes out a minute later. */
+export const SENDS_PER_RUN = 40;
 
 /** Push services of the browsers Episodic supports. Pushes never go anywhere else. */
 const PUSH_SERVICES = ['fcm.googleapis.com', 'push.services.mozilla.com', 'push.apple.com', 'notify.windows.com'];
@@ -91,12 +99,6 @@ export function validEndpoint(value: unknown): value is string {
 
 const validPayload = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= LIMITS.payloadChars && /^[A-Za-z0-9_-]+$/.test(value);
-
-/** One browser's subscription, identified by a hash of its push address. */
-async function subscriptionId(endpoint: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-}
 
 export function parseSchedule(body: unknown, now: number): { endpoint: string; reminders: Reminder[] } | null {
   if (!body || typeof body !== 'object') return null;
@@ -147,7 +149,7 @@ async function send(env: PushDeps, endpoint: string, payload: string, now: numbe
 /** Delivers everything that's due. Run by the cron trigger. */
 export async function deliverDue(env: PushDeps, now = Date.now()): Promise<{ sent: number; dropped: number; retry: number }> {
   await env.STORE.prune(now - STALE_MS);
-  const due = await env.STORE.due(now, 500);
+  const due = await env.STORE.due(now, SENDS_PER_RUN);
   const cache = new Map<string, string>();
   const result = { sent: 0, dropped: 0, retry: 0 };
   for (const reminder of due) {
@@ -163,6 +165,7 @@ export async function deliverDue(env: PushDeps, now = Date.now()): Promise<{ sen
     } else if (status === 403 || status === 404 || status === 410) {
       // The browser unsubscribed, or subscribed with another key: nothing will reach it any more.
       await env.STORE.forget(reminder.subscription);
+      await env.forgetTarget?.(reminder.endpoint).catch(() => {});
       result.dropped++;
     } else if (status === 400 || status === 413) {
       await env.STORE.delivered(reminder.subscription, reminder.at);
@@ -221,7 +224,21 @@ interface PushEnv {
   VAPID_PRIVATE_KEY: string;
   VAPID_SUBJECT: string;
   PUSH_LIMITER: RateLimiter;
+  SUPABASE_URL: string;
+  SUPABASE_PUBLISHABLE_KEY: string;
+  ALERT_JOB_KEY: string;
+  TMDB_READ_TOKEN: string;
 }
+
+const alertDeps = (env: PushEnv): AlertDeps => ({
+  SUPABASE_URL: env.SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY: env.SUPABASE_PUBLISHABLE_KEY,
+  ALERT_JOB_KEY: env.ALERT_JOB_KEY,
+  TMDB_READ_TOKEN: env.TMDB_READ_TOKEN,
+  STATES: d1ShowStates(env.DB),
+  STORE: d1Store(env.DB),
+  fetch: (input, init) => fetch(input, init),
+});
 
 const deps = (env: PushEnv): PushDeps => ({
   STORE: d1Store(env.DB),
@@ -229,11 +246,15 @@ const deps = (env: PushEnv): PushDeps => ({
   VAPID_SUBJECT: env.VAPID_SUBJECT,
   PUSH_LIMITER: env.PUSH_LIMITER,
   fetch: (input, init) => fetch(input, init),
+  forgetTarget: (endpoint) => forgetTarget(alertDeps(env), endpoint),
 });
+
+/** The cron that checks shows for Plus alerts. The other one, every minute, delivers what's due. */
+const ALERTS_CRON = '*/10 * * * *';
 
 export default {
   fetch: (request, env) => handlePush(request, deps(env)),
-  scheduled: (_controller, env, ctx) => {
-    ctx.waitUntil(deliverDue(deps(env)));
+  scheduled: (controller, env, ctx) => {
+    ctx.waitUntil(controller.cron === ALERTS_CRON ? checkShows(alertDeps(env)) : deliverDue(deps(env)));
   },
 } satisfies ExportedHandler<PushEnv>;

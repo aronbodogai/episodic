@@ -10,9 +10,14 @@
   },
   "vars": {
     // Contact for push services if this server misbehaves (VAPID "sub" claim).
-    "VAPID_SUBJECT": "mailto:episodic@aroncreates.com"
+    "VAPID_SUBJECT": "mailto:episodic@aroncreates.com",
+    "SUPABASE_URL": "https://mtrtdavjczenjkugkplp.supabase.co",
+    // Public: the same key the app ships with (EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY).
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_gbNBFdX27JpX7onCG0ohiA_MN03Mg8k"
   },
-  // VAPID_PRIVATE_KEY is a secret: a P-256 private key as a JWK. Never commit it.
+  // Secrets, set with `npx wrangler secret put <NAME> --config push.wrangler.jsonc` and never committed:
+  // VAPID_PRIVATE_KEY (a P-256 private key as a JWK), ALERT_JOB_KEY (its SHA-256 is in Supabase's
+  // private.server_keys) and TMDB_READ_TOKEN.
   "d1_databases": [
     {
       "binding": "DB",
@@ -22,8 +27,8 @@
     }
   ],
   "triggers": {
-    // Sends what's due. Digests are on the hour, so they arrive within five minutes.
-    "crons": ["*/5 * * * *"]
+    // Every minute: deliver what's due. Every ten: check shows for Plus alerts (see src/push.ts).
+    "crons": ["* * * * *", "*/10 * * * *"]
   },
   "ratelimits": [
     {

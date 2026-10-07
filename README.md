@@ -66,6 +66,16 @@ Upcoming → Add to calendar saves a calendar of the next six months of episodes
 - The `episodic-calendar` Worker (`worker/src/calendar.ts`, calendar.episodic.aroncreates.com) serves `/<token>.ics` to calendar apps, which can't sign in. It asks Supabase (`public.calendar_feed`) with the public key and stores nothing; a link only works while its owner has Plus.
 - `EXPO_PUBLIC_CALENDAR_URL` is the Worker's address. Deploy it with `npm run deploy:calendar` in `worker/`.
 
+### Alerts (Plus)
+
+New seasons and shows that ended or were cancelled, sent by the push server (`worker/src/alerts.ts`) to browsers for now. The phone apps get them once they have native push.
+
+- Every 10 minutes the push Worker asks Supabase which shows Plus members follow (`public.alert_shows`), checks up to 30 that weren't checked for a day on TMDB, and compares them with the last look (`show_state` in D1). The first look at a show only records it.
+- For changes, it asks for the interested browsers (`public.alert_recipients`), encrypts the alert for each one and queues it with the reminders, which go out every minute. Runs stay under the Workers Free limit of 50 outgoing requests.
+- Browsers that allow notifications link themselves to the account after each sync (`linkAlerts` in `src/services/reminders.web.ts`, `public.register_push_target`), and unlink when someone signs out. Settings → Notifications has the two switches (`public.alert_settings`).
+- The Worker calls those functions with the public key and a secret, `ALERT_JOB_KEY`, whose SHA-256 is in `private.server_keys`. To change it, put a new secret on the Worker and update the hash.
+- `TMDB_READ_TOKEN` is also a Worker secret, the same token as in `.env`.
+
 ## Setup
 
 1. Install dependencies:

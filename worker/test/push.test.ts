@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { deliverDue, handlePush, parseSchedule, validEndpoint, type DueReminder, type PushDeps, type Reminder } from '../src/push.ts';
+import { deliverDue, handlePush, parseSchedule, SENDS_PER_RUN, validEndpoint, type PushDeps } from '../src/push.ts';
 import { fromBase64url, vapidPublicKey } from '../src/vapid.ts';
+
+import { memoryStore } from './memory-store.ts';
 
 const NOW = Date.UTC(2026, 9, 6, 9, 0);
 const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/abc123';
@@ -10,47 +12,6 @@ const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/abc123';
 async function vapidKey(): Promise<JsonWebKey> {
   const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
   return crypto.subtle.exportKey('jwk', pair.privateKey);
-}
-
-/** An in-memory store with the same behaviour as the D1 one. */
-function memoryStore() {
-  const subscriptions = new Map<string, string>();
-  const reminders = new Map<string, Reminder[]>();
-  return {
-    subscriptions,
-    reminders,
-    async replace(subscription: string, endpoint: string, list: Reminder[]) {
-      if (list.length === 0) {
-        subscriptions.delete(subscription);
-        reminders.delete(subscription);
-        return;
-      }
-      subscriptions.set(subscription, endpoint);
-      reminders.set(subscription, [...list]);
-    },
-    async forget(subscription: string) {
-      subscriptions.delete(subscription);
-      reminders.delete(subscription);
-    },
-    async due(now: number, limit: number): Promise<DueReminder[]> {
-      return [...reminders.entries()]
-        .flatMap(([subscription, list]) => list.filter((r) => r.at <= now).map((r) => ({ ...r, subscription, endpoint: subscriptions.get(subscription)! })))
-        .sort((a, b) => a.at - b.at)
-        .slice(0, limit);
-    },
-    async delivered(subscription: string, at: number) {
-      reminders.set(subscription, (reminders.get(subscription) ?? []).filter((r) => r.at !== at));
-    },
-    async prune(before: number) {
-      for (const [subscription, list] of reminders) {
-        const kept = list.filter((r) => r.at >= before);
-        if (kept.length === 0) {
-          reminders.delete(subscription);
-          subscriptions.delete(subscription);
-        } else reminders.set(subscription, kept);
-      }
-    },
-  };
 }
 
 async function fakeEnv(respond: (url: string, init: RequestInit) => Response = () => new Response(null, { status: 201 })) {
@@ -107,7 +68,7 @@ describe('parseSchedule', () => {
 });
 
 describe('handlePush', () => {
-  it('stores a schedule under a hash of the endpoint, and an empty one forgets the browser', async () => {
+  it('stores a schedule under a hash of the endpoint, and an empty one lets the browser go', async () => {
     const { env, store } = await fakeEnv();
     const res = await handlePush(put({ endpoint: ENDPOINT, reminders: [{ at: NOW + 60_000, payload: 'YWJj' }] }), env, NOW);
     assert.equal(res.status, 200);
@@ -117,7 +78,18 @@ describe('handlePush', () => {
     assert.equal(store.subscriptions.get(id), ENDPOINT);
 
     await handlePush(put({ endpoint: ENDPOINT, reminders: [] }), env, NOW);
+    assert.equal(store.reminders.get(id)?.length, 0);
+    await deliverDue(env, NOW);
     assert.equal(store.subscriptions.size, 0);
+  });
+
+  it('keeps queued alerts when the browser replaces its reminders', async () => {
+    const { env, store } = await fakeEnv();
+    await handlePush(put({ endpoint: ENDPOINT, reminders: [{ at: NOW + 60_000, payload: 'YWJj' }] }), env, NOW);
+    const [id] = store.subscriptions.keys();
+    await store.enqueue(id, ENDPOINT, [{ at: NOW, payload: 'YWxlcnQ' }]);
+    await handlePush(put({ endpoint: ENDPOINT, reminders: [] }), env, NOW);
+    assert.deepEqual(store.reminders.get(id)?.map((r) => r.kind), ['alert']);
   });
 
   it('rejects invalid schedules and rate-limited callers', async () => {
@@ -182,6 +154,27 @@ describe('deliverDue', () => {
     await handlePush(put({ endpoint: ENDPOINT, reminders: [{ at: NOW, payload: 'AQID' }] }), env, NOW);
     assert.deepEqual(await deliverDue(env, NOW), { sent: 0, dropped: 0, retry: 1 });
     assert.equal(store.subscriptions.size, 1);
+  });
+
+  it(`sends at most ${SENDS_PER_RUN} per run and leaves the rest for the next one`, async () => {
+    const { env, store, sent } = await fakeEnv();
+    const many = Array.from({ length: 45 }, (_, i) => ({ at: NOW - 1000 + i, payload: 'AQID' }));
+    await handlePush(put({ endpoint: ENDPOINT, reminders: many }), env, NOW);
+    await deliverDue(env, NOW);
+    assert.equal(sent.length, SENDS_PER_RUN);
+    const [id] = store.subscriptions.keys();
+    assert.equal(store.reminders.get(id)?.length, 45 - SENDS_PER_RUN);
+  });
+
+  it('tells Supabase when a browser is gone, so it stops getting alerts', async () => {
+    const { env } = await fakeEnv(() => new Response(null, { status: 410 }));
+    const forgotten: string[] = [];
+    env.forgetTarget = async (endpoint) => {
+      forgotten.push(endpoint);
+    };
+    await handlePush(put({ endpoint: ENDPOINT, reminders: [{ at: NOW, payload: 'AQID' }] }), env, NOW);
+    await deliverDue(env, NOW);
+    assert.deepEqual(forgotten, [ENDPOINT]);
   });
 
   it('drops reminders that are more than 12 hours late', async () => {
