@@ -12,6 +12,7 @@ import {
 import { refreshMovie, refreshShow } from '@/services/refresh';
 import { rescheduleReminders } from '@/services/reminders';
 import { useAppState } from '@/state/app-state';
+import { mapLimit } from '@/tmdb/client';
 
 /** Library changes made by the person. Each one refreshes the screens and the reminder plan. */
 export function useLibraryActions() {
@@ -24,18 +25,31 @@ export function useLibraryActions() {
     });
   }
 
+  async function refresh(input: TrackInput) {
+    try {
+      if (input.type === 'tv') await refreshShow(db, input.tmdbId);
+      else await refreshMovie(db, input.tmdbId, settings.region);
+    } catch (e) {
+      // Offline: the title is tracked and its episodes load on the next refresh.
+      if (__DEV__) console.warn(`Refreshing ${input.type} ${input.tmdbId} failed`, e);
+    }
+  }
+
   return {
     async track(input: TrackInput) {
       await trackTitle(db, input);
       libraryChanged();
-      try {
-        if (input.type === 'tv') await refreshShow(db, input.tmdbId);
-        else await refreshMovie(db, input.tmdbId, settings.region);
-        libraryChanged();
-      } catch (e) {
-        // Offline: the title is tracked and its episodes load on the next refresh.
-        if (__DEV__) console.warn(`Refreshing ${input.type} ${input.tmdbId} failed`, e);
-      }
+      await refresh(input);
+      libraryChanged();
+      remindersChanged();
+    },
+
+    /** Adds several titles, such as a whole collection, with one refresh pass and one reminder plan. */
+    async trackAll(inputs: readonly TrackInput[]) {
+      for (const input of inputs) await trackTitle(db, input);
+      libraryChanged();
+      await mapLimit(inputs, 4, refresh);
+      libraryChanged();
       remindersChanged();
     },
 
