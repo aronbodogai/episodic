@@ -111,6 +111,15 @@ export interface TmdbCollection extends TmdbCollectionSummary {
   parts: TmdbSearchResult[];
 }
 
+/**
+ * A TMDB keyword, such as "star trek". Anyone can tag a title with one, so a keyword is the only
+ * grouping TMDB has that spans shows and movies, which makes it what the app calls a franchise.
+ */
+export interface TmdbKeyword {
+  id: number;
+  name: string;
+}
+
 export interface TmdbMovieDetails {
   id: number;
   title: string;

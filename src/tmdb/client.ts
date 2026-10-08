@@ -1,11 +1,13 @@
 import { getLocales } from 'expo-localization';
 
+import type { MediaType } from '@/core/types';
 import { getTmdbConfig, tmdbTokenRejected } from '@/services/config';
 
 import type {
   TmdbCollection,
   TmdbCollectionSummary,
   TmdbFindResult,
+  TmdbKeyword,
   TmdbMovieDetails,
   TmdbPaged,
   TmdbSearchResult,
@@ -128,6 +130,29 @@ export const tmdb = {
 
   collectionDetails(id: number) {
     return request<TmdbCollection>(`/collection/${id}`);
+  },
+
+  searchKeyword(q: string) {
+    return request<TmdbPaged<TmdbKeyword>>('/search/keyword', { query: q });
+  },
+
+  keyword(id: number) {
+    return request<TmdbKeyword>(`/keyword/${id}`);
+  },
+
+  /** Shows or movies tagged with a keyword, most popular first, up to `maxPages` pages of 20. */
+  async discoverByKeyword(type: MediaType, keywordId: number, maxPages = 3) {
+    const page = (n: number) =>
+      request<TmdbPaged<TmdbSearchResult>>(`/discover/${type}`, {
+        with_keywords: keywordId,
+        sort_by: 'popularity.desc',
+        include_adult: false,
+        page: n,
+      });
+    const first = await page(1);
+    const more = Array.from({ length: Math.min(first.total_pages, maxPages) - 1 }, (_, i) => i + 2);
+    const rest = await Promise.all(more.map(page));
+    return [first, ...rest].flatMap((p) => p.results);
   },
 
   findByImdb(imdbId: string) {

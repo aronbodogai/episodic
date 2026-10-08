@@ -1,14 +1,15 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 
-import { Button, EmptyState, Field, Group, Notice, Poster, Row, Screen, Section, Segmented } from '@/components/ui';
+import { franchiseName } from '@/components/format';
+import { Button, EmptyState, Field, Group, Icon, Notice, Poster, Row, Screen, Section, Segmented } from '@/components/ui';
 import { yearOf } from '@/core/dates';
 import { titleKey, type MediaType } from '@/core/types';
 import { activeTitles } from '@/data/library';
 import { useLibraryActions } from '@/hooks/use-library-actions';
 import { useLibraryQuery } from '@/state/app-state';
 import { tmdb } from '@/tmdb/client';
-import type { TmdbCollectionSummary, TmdbSearchResult } from '@/tmdb/types';
+import type { TmdbCollectionSummary, TmdbKeyword, TmdbSearchResult } from '@/tmdb/types';
 
 type Filter = 'all' | 'tv' | 'movie';
 
@@ -32,12 +33,25 @@ function toResult(r: TmdbSearchResult, fallbackType: MediaType): Result | null {
   };
 }
 
+/**
+ * Keywords that contain the search, closest first: "star trek" lists the keyword "star trek" before longer
+ * ones, and skips keywords that only share a word with it.
+ */
+function franchiseMatches(keywords: readonly TmdbKeyword[], q: string): TmdbKeyword[] {
+  const needle = q.toLowerCase();
+  return keywords
+    .filter((k) => k.name.toLowerCase().includes(needle))
+    .sort((a, b) => a.name.length - b.name.length)
+    .slice(0, 2);
+}
+
 export default function SearchScreen() {
   const actions = useLibraryActions();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [results, setResults] = useState<Result[]>([]);
   const [collections, setCollections] = useState<TmdbCollectionSummary[]>([]);
+  const [franchises, setFranchises] = useState<TmdbKeyword[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
@@ -50,14 +64,16 @@ export default function SearchScreen() {
     const timer = setTimeout(
       async () => {
         try {
-          // A collection search that fails only hides collections; the titles still show.
-          const [page, found] = await Promise.all([
+          // A collection or franchise search that fails only hides its section; the titles still show.
+          const [page, found, keywords] = await Promise.all([
             q ? tmdb.searchMulti(q) : tmdb.trendingTv(),
             q ? tmdb.searchCollection(q).then((p) => p.results, () => []) : [],
+            q ? tmdb.searchKeyword(q).then((p) => p.results, () => []) : [],
           ]);
           if (cancelled) return;
           setResults(page.results.map((r) => toResult(r, 'tv')).filter((r): r is Result => r !== null));
           setCollections(found);
+          setFranchises(franchiseMatches(keywords, q));
           setError(null);
         } catch (e) {
           if (!cancelled) setError(e instanceof Error ? e.message : 'Search failed.');
@@ -106,8 +122,24 @@ export default function SearchScreen() {
         onChange={setFilter}
       />
       {error ? <Notice text={error} tone="error" /> : null}
-      {!error && query.trim() && shown.length === 0 && shownCollections.length === 0 ? (
+      {!error && query.trim() && shown.length === 0 && shownCollections.length === 0 && franchises.length === 0 ? (
         <EmptyState title="No matches" message="Try the original title, or check the spelling." />
+      ) : null}
+      {franchises.length > 0 ? (
+        <Section title="Franchises">
+          <Group>
+            {franchises.map((k) => (
+              <Row
+                key={k.id}
+                onPress={() => router.push(`/franchise/${k.id}`)}
+                left={<Icon name="square.stack" size={22} color="tint" />}
+                title={franchiseName(k.name)}
+                subtitle="Shows and movies · pick which to add"
+                chevron
+              />
+            ))}
+          </Group>
+        </Section>
       ) : null}
       {shownCollections.length > 0 ? (
         <Section title="Collections">

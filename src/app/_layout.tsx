@@ -56,6 +56,7 @@ export default function RootLayout() {
               <Stack.Screen name="tv/[id]/season/[season]" options={{ title: 'Season' }} />
               <Stack.Screen name="movie/[id]" options={{ title: '' }} />
               <Stack.Screen name="collection/[id]" options={{ title: '' }} />
+              <Stack.Screen name="franchise/[id]" options={{ title: '' }} />
               <Stack.Screen name="sync/index" options={{ title: 'Sync' }} />
               <Stack.Screen name="sync/nearby" options={{ title: 'Nearby sync' }} />
               <Stack.Protected guard={PLUS_ENABLED}>

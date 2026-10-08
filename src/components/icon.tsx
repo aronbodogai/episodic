@@ -9,6 +9,7 @@ const ANDROID: Partial<Record<SFSymbol, AndroidSymbol>> = {
   'bell.fill': 'notifications',
   checkmark: 'check',
   'chevron.right': 'chevron_right',
+  'square.stack': 'stacks',
 };
 
 /** An SF Symbol in a theme color, or its Material Symbol on Android. See icon.web.tsx for the web. */

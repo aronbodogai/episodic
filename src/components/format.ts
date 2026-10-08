@@ -42,3 +42,8 @@ export function stateLabel(state: TitleState, type: MediaType): string {
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString()} ${n === 1 ? one : many}`;
 }
+
+/** TMDB keywords are lower case: "star trek" reads as "Star Trek", and "(mcu)" as "(MCU)". */
+export function franchiseName(keyword: string): string {
+  return keyword.replace(/\([^)]*\)|\S+/g, (word) => (word.startsWith('(') ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1)));
+}
