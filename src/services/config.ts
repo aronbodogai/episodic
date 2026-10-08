@@ -9,7 +9,7 @@ import { kv } from './kv';
 const DEFAULT_TMDB_BASE = 'https://api.themoviedb.org/3';
 const REMOTE_KEY = 'remote-config';
 
-/** Base URL of the Cloudflare Worker (feedback and remote config). Empty disables both. */
+/** Base URL of the Cloudflare Worker (feedback, remote config, Sign in with Apple revocation). Empty turns them off. */
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
 
 /**

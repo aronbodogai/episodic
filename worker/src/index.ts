@@ -1,15 +1,18 @@
+import { revokeWithCode, type AppleConfig } from './apple.ts';
 import { issueBody, issueLabels, issueTitle, LIMITS, parseFeedback, statusFromIssue } from './feedback.ts';
 import { signReport, verifyReport } from './token.ts';
 
 /**
- * Episodic's only server: turns in-app feedback into GitHub issues and hands out
- * remote config (a rotatable TMDB token). It never touches Supabase.
+ * The app's API: turns in-app feedback into GitHub issues, hands out remote config (a rotatable
+ * TMDB token), and revokes Sign in with Apple when someone deletes their account. It never
+ * touches Supabase.
  *
  * Routes:
  *   GET  /config            remote config for the app
  *   POST /feedback          create a report, returns { number, token }
  *   GET  /feedback/:token   status of one report
  *   GET  /s/:key            a screenshot attached to a report
+ *   POST /apple/revoke      revoke Sign in with Apple, given { code } from a fresh sign-in
  */
 
 interface RateLimiter {
@@ -31,6 +34,12 @@ export interface Deps {
   TMDB_READ_TOKEN: string;
   SCREENSHOTS: ScreenshotStore;
   FEEDBACK_LIMITER: RateLimiter;
+  APPLE_CLIENT_ID: string;
+  APPLE_TEAM_ID: string;
+  APPLE_KEY_ID: string;
+  /** Unset until Sign in with Apple is set up; /apple/revoke answers 503 without it. */
+  APPLE_PRIVATE_KEY?: string;
+  APPLE_LIMITER: RateLimiter;
 }
 
 const CORS = {
@@ -147,6 +156,39 @@ async function screenshot(key: string, env: Deps): Promise<Response> {
   });
 }
 
+function appleConfig(env: Deps): AppleConfig | null {
+  const { APPLE_CLIENT_ID: clientId, APPLE_TEAM_ID: teamId, APPLE_KEY_ID: keyId, APPLE_PRIVATE_KEY: privateKey } = env;
+  return clientId && teamId && keyId && privateKey ? { clientId, teamId, keyId, privateKey } : null;
+}
+
+async function revokeApple(request: Request, env: Deps): Promise<Response> {
+  const config = appleConfig(env);
+  if (!config) return json({ error: "Sign in with Apple isn't set up on Episodic's server." }, 503);
+  const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+  const { success } = await env.APPLE_LIMITER.limit({ key: ip });
+  if (!success) return json({ error: 'Too many tries. Wait a minute and try again.' }, 429);
+
+  const text = await readLimited(request, 4096);
+  if (text === null) return json({ error: 'Request is too large.' }, 413);
+  let code: unknown;
+  try {
+    code = (JSON.parse(text) as { code?: unknown }).code;
+  } catch {
+    return json({ error: 'Body must be JSON.' }, 400);
+  }
+  if (typeof code !== 'string' || !code || code.length > 1024) return json({ error: 'Missing Apple authorization code.' }, 400);
+
+  const result = await revokeWithCode(code, config);
+  if (result.ok) {
+    log('apple_revoked');
+    return json({ revoked: true });
+  }
+  log('apple_revoke_failed', { step: result.step, status: result.status, error: result.error });
+  // invalid_grant: the code expired, was already used, or wasn't made for this app.
+  if (result.error === 'invalid_grant') return json({ error: "Apple didn't accept that sign-in. Try again." }, 400);
+  return json({ error: "Couldn't reach Apple. Try again later." }, 502);
+}
+
 export async function handle(request: Request, env: Deps): Promise<Response> {
   const url = new URL(request.url);
   try {
@@ -156,6 +198,7 @@ export async function handle(request: Request, env: Deps): Promise<Response> {
       return json({ tmdbBaseUrl: env.TMDB_BASE_URL, tmdbToken: env.TMDB_READ_TOKEN }, 200, { 'Cache-Control': 'public, max-age=3600' });
     }
     if (url.pathname === '/feedback' && request.method === 'POST') return await createReport(request, env, url.origin);
+    if (url.pathname === '/apple/revoke' && request.method === 'POST') return await revokeApple(request, env);
 
     const status = /^\/feedback\/([0-9]+\.[A-Za-z0-9_-]+)$/.exec(url.pathname);
     if (status && request.method === 'GET') return await reportStatus(status[1], env);
