@@ -21,6 +21,10 @@ function fakeEnv(overrides: { allow?: boolean } = {}) {
       },
       get: async () => null,
     },
+    APPLE_CLIENT_ID: 'com.aroncreates.episodic',
+    APPLE_TEAM_ID: '',
+    APPLE_KEY_ID: '',
+    APPLE_LIMITER: { limit: async () => ({ success: true }) },
   };
   return { env, stored };
 }

@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient, type User, type UserIdentity } from '@supabase/supabase-js';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as ExpoCrypto from 'expo-crypto';
 import * as Linking from 'expo-linking';
@@ -6,6 +6,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
 import { authErrorMessage, passkeyCancelled, readAuthRedirect, type AuthErrorLike } from '@/core/auth';
+import { API_URL } from './config';
 import { authStorage, kv } from './kv';
 
 /**
@@ -181,8 +182,12 @@ export async function fetchSignInMethods(): Promise<SignInMethods> {
   return methods;
 }
 
+/**
+ * Sign in with Apple is only offered when the app has its Worker (EXPO_PUBLIC_API_URL), because
+ * deleting an account made with it needs the Worker to revoke the person's Apple tokens.
+ */
 export async function appleSignInAvailable(): Promise<boolean> {
-  if (Platform.OS !== 'ios' || !accountsConfigured()) return false;
+  if (Platform.OS !== 'ios' || !accountsConfigured() || !API_URL) return false;
   return AppleAuthentication.isAvailableAsync();
 }
 
@@ -371,14 +376,65 @@ export async function signOut(): Promise<void> {
 }
 
 /**
+ * Has the person sign in with Apple once more, and the Worker revoke that authorization, which
+ * takes Episodic off their Apple ID. Supabase never gets Apple's tokens, so a fresh authorization
+ * code is the only thing there is to revoke. Returns false when the person cancels.
+ */
+async function revokeAppleSignIn(identity: UserIdentity): Promise<boolean> {
+  let credential: AppleAuthentication.AppleAuthenticationCredential;
+  try {
+    credential = await AppleAuthentication.signInAsync();
+  } catch (e) {
+    if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return false;
+    throw e;
+  }
+  // The identity's `id` is the provider's user ID, the credential's `user`; `sub` in its data is the same.
+  if (credential.user !== identity.id && credential.user !== identity.identity_data?.sub) {
+    throw new AuthFailure('This account uses a different Apple ID from the one on this device. Delete it on a device signed in to that Apple ID.');
+  }
+  if (!credential.authorizationCode) throw new AuthFailure('Apple did not return a sign-in code. Try again.');
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/apple/revoke`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ code: credential.authorizationCode }),
+    });
+  } catch {
+    throw new AuthFailure("Couldn't reach Episodic's server. Check your connection and try again.");
+  }
+  if (!res.ok) {
+    const { error } = (await res.json().catch(() => ({}))) as { error?: unknown };
+    throw new AuthFailure(typeof error === 'string' ? error : "Couldn't remove Episodic from your Apple ID. Try again.");
+  }
+  return true;
+}
+
+/** What `deleteAccount` did. */
+export interface DeletedAccount {
+  /**
+   * The account used Sign in with Apple, but this device couldn't revoke it (only the iPhone and
+   * iPad app can), so Episodic is still listed in the person's Apple ID settings.
+   */
+  appleStillLinked: boolean;
+}
+
+/**
  * Deletes the auth row (App Store guideline 5.1.1(v)). The library on this device is kept.
  * Refreshing the session here is the one time a free account touches Supabase after sign-in.
+ *
+ * Apple requires revoking Sign in with Apple when an account that uses it is deleted, so on iPhone
+ * and iPad that happens first. Returns null when the person cancels Apple's sign-in sheet.
  */
-export async function deleteAccount(): Promise<void> {
+export async function deleteAccount(): Promise<DeletedAccount | null> {
   const auth = supabase().auth;
-  const { error: refreshError } = await auth.refreshSession();
-  if (refreshError) throw new AuthFailure('Sign in again to delete your account.');
+  const { data, error: refreshError } = await auth.refreshSession();
+  if (refreshError || !data.user) throw new AuthFailure('Sign in again to delete your account.');
+  const apple = data.user.identities?.find((identity) => identity.provider === 'apple');
+  const canRevoke = apple ? await appleSignInAvailable() : false;
+  if (apple && canRevoke && !(await revokeAppleSignIn(apple))) return null;
   const { error } = await supabase().rpc('delete_my_account');
   if (error) throw new AuthFailure(`Couldn't delete the account: ${error.message}`);
   await signOut();
+  return { appleStillLinked: Boolean(apple) && !canRevoke };
 }

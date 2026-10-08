@@ -13,9 +13,18 @@
     "GITHUB_REPO": "your-github-user/episodic-feedback",
     // Override in .dev.vars to point local runs at scripts/mock-github.mjs.
     "GITHUB_API_URL": "https://api.github.com",
-    "TMDB_BASE_URL": "https://api.themoviedb.org/3"
+    "TMDB_BASE_URL": "https://api.themoviedb.org/3",
+    // Sign in with Apple, for revoking it when someone deletes their account (src/apple.ts).
+    // The app's bundle ID, and the Team ID and Key ID from the Apple Developer account. The key
+    // itself is the APPLE_PRIVATE_KEY secret. /apple/revoke answers 503 until all four are set.
+    "APPLE_CLIENT_ID": "com.aroncreates.episodic",
+    "APPLE_TEAM_ID": "",
+    "APPLE_KEY_ID": ""
   },
-  // Set each with `npx wrangler secret put <NAME>`; never commit them.
+  // Set each with `npx wrangler secret put <NAME>`; never commit them. APPLE_PRIVATE_KEY is
+  // optional, so it isn't listed: the Worker runs without Sign in with Apple. Deploys keep it
+  // anyway, but `wrangler dev` only reads listed secrets from .dev.vars, so to try
+  // /apple/revoke locally, add it here for that run.
   "secrets": {
     "required": ["GITHUB_TOKEN", "REPORT_SECRET", "TMDB_READ_TOKEN"]
   },
@@ -30,6 +39,12 @@
       // Five reports per minute per IP address.
       "name": "FEEDBACK_LIMITER",
       "namespace_id": "1001",
+      "simple": { "limit": 5, "period": 60 }
+    },
+    {
+      // Five Sign in with Apple revocations per minute per IP address.
+      "name": "APPLE_LIMITER",
+      "namespace_id": "1003",
       "simple": { "limit": 5, "period": 60 }
     }
   ]

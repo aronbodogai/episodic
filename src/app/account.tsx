@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { confirmAction } from '@/components/confirm';
 import { onThisDevice } from '@/components/format';
+import { showMenu } from '@/components/menu';
 import { goBack } from '@/components/nav';
 import { providerLabel } from '@/components/sign-in-options';
 import { Button, Group, Notice, Row, Screen, Section } from '@/components/ui';
@@ -56,9 +57,19 @@ export default function AccountScreen() {
     setError(null);
     try {
       await unlinkAlerts().catch(() => {});
-      await deleteAccount();
+      const deleted = await deleteAccount();
+      if (!deleted) {
+        setBusy(false);
+        return;
+      }
       forgetCloudSync();
       setAccount(null);
+      if (deleted.appleStillLinked) {
+        showMenu(
+          'Account deleted',
+          'It used Sign in with Apple, so Episodic is still listed in your Apple ID. To remove it, open your Apple ID settings on an iPhone, iPad or Mac, or at account.apple.com, and look under Sign in with Apple.',
+        );
+      }
       goBack('/settings');
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't delete the account. Try again.");

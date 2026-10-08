@@ -13,7 +13,7 @@ An app for iPhone, iPad and Android, plus a web version, built with Expo SDK 57 
 | TMDB | Called straight from the app | Search, show and movie pages, movie collections and franchises (add a whole series at once; franchises are TMDB keywords, so they span shows and movies), air dates, release dates, streaming services |
 | Reminders | Local notifications | One digest per day, planned on the device from cached air dates |
 | Nearby sync | `expo-nearby-connections` | iPhone and iPad sync over Bluetooth or peer-to-peer Wi-Fi (Apple Multipeer Connectivity) |
-| Feedback | `worker/` (Cloudflare Worker) | Turns in-app reports into GitHub issues; also serves a rotatable TMDB token |
+| Feedback | `worker/` (Cloudflare Worker) | Turns in-app reports into GitHub issues, serves a rotatable TMDB token, and revokes Sign in with Apple when an account is deleted |
 | Accounts and Plus | `supabase/` | Optional accounts: email and password, Google, or Sign in with Apple, and passkeys in the web app. Free accounts are one auth row; library tables are Plus-only |
 | Website | `site/` (Cloudflare static files) | episodic.aroncreates.com: home page, privacy policy, support, and the page sign-in links land on |
 | Web app | `dist/` from `npm run build:web`, hosted by `site/app.wrangler.jsonc` | app.episodic.aroncreates.com: the same app in a browser, with its library stored in that browser |
@@ -183,6 +183,7 @@ npm run deploy
 - `REPORT_SECRET` is any long random string. It signs the report tokens the app uses to check status.
 - Put the deployed URL in `EXPO_PUBLIC_API_URL`.
 - To show a status in the app, add the `planned` label to an issue, or close it with `fixed` and `fixed-in:1.0.2`.
+- Sign in with Apple needs this Worker too, with its own key (see Accounts → Apple).
 
 ## Website
 
@@ -295,7 +296,18 @@ npx supabase config push
    - The OAuth client is a **Web application** with `https://mtrtdavjczenjkugkplp.supabase.co/auth/v1/callback` as its authorized redirect URI. Google answers `redirect_uri_mismatch` if that line is missing or different.
    - Its ID and secret are in `.env` as `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`.
    - Sign-in runs in the system browser sheet and comes back through `episodic://auth/callback` (or `/auth/callback` on the web), so the same setup works in Expo Go, development builds, the App Store build and the web. On iPhone, iOS first asks whether Episodic may use "supabase.co" to sign in; that's the standard prompt for browser sign-in. A Supabase custom domain (paid add-on) puts your own domain there and on Google's screen.
-5. **Apple** (`[auth.external.apple]`, off): set `client_id` to your real bundle ID once `app.json` has it, turn it on and push. The native flow doesn't need the 6-monthly secret rotation that web sign-in does. Once the iPhone app offers Google, Apple's guideline 4.8 requires an equally prominent privacy-focused login next to it. Sign in with Apple meets that, so turn it on before submitting.
+5. **Apple** (`[auth.external.apple]`, off): `client_id` is the bundle ID. Turn it on and push once the Worker below has its key. The native flow doesn't need the 6-monthly secret rotation that web sign-in does. Once the iPhone app offers Google, Apple's guideline 4.8 requires an equally prominent privacy-focused login next to it. Sign in with Apple meets that, so turn it on before submitting.
+   - Apple requires revoking Sign in with Apple when someone deletes an account that uses it, which also takes Episodic off their Apple ID. Supabase never receives Apple's tokens, so before deleting, the iPhone app has the person sign in with Apple once more and sends the one-time code to the Feedback Worker (`POST /apple/revoke`, `worker/src/apple.ts`). The Worker swaps it for a refresh token and revokes that. Nothing is stored.
+   - The web and Android apps can't sign in with Apple, so deleting such an account there can't revoke it. The app deletes the account and says where to remove Episodic from the Apple ID.
+   - The Worker signs its requests to Apple with a Sign in with Apple key. In the Apple Developer account, under Certificates, Identifiers & Profiles → Keys, create a key with Sign in with Apple enabled for the `com.aroncreates.episodic` App ID, and download its .p8 file (Apple offers it only once). Put the key's ID and your Team ID in `APPLE_KEY_ID` and `APPLE_TEAM_ID` in `worker/wrangler.jsonc`, store the key, and deploy:
+
+     ```bash
+     cd worker
+     npx wrangler secret put APPLE_PRIVATE_KEY < AuthKey_XXXXXXXXXX.p8
+     npm run deploy
+     ```
+
+   - Until the Worker has all of them, `/apple/revoke` answers 503, and deleting an Apple account on an iPhone stops with an error instead of leaving Episodic on the Apple ID. The app shows Sign in with Apple only when `EXPO_PUBLIC_API_URL` is set, so nobody can make an account that the app can't fully delete.
 6. **Passkeys** (`[auth.passkey]` and `[auth.webauthn]`, beta): the relying party ID is `episodic.aroncreates.com`, named "Episodic", with `https://app.episodic.aroncreates.com` as the only origin. Every passkey belongs to that ID, so changing it later makes all existing passkeys stop working. The dashboard has the same settings under Authentication → Passkeys.
    - The dashboard fills the origin in from the site URL, `https://episodic.aroncreates.com`, where the app doesn't run. With that origin, Supabase rejects every new passkey ("Error validating origin" in the auth logs) after the browser has already saved it.
    - CLI 2.119's `supabase config diff` doesn't compare these settings, so check them in the dashboard.
@@ -384,7 +396,7 @@ What the web build can't cover: nearby sync, notifications, Sign in with Apple, 
 
 - [ ] Give App Store Connect the website's privacy policy URL (https://episodic.aroncreates.com/privacy) and support URL (https://episodic.aroncreates.com/support). Re-read the privacy policy against the final app first, and redeploy the site if it changes.
 - [ ] Fill in the App Store privacy labels: feedback counts as customer support data, diagnostics as diagnostics.
-- [ ] Sign in with Apple accounts: revoke the Apple token when someone deletes their account (Apple requires this). This isn't implemented yet.
+- [ ] Sign in with Apple: give the Feedback Worker its key, deploy it and set `EXPO_PUBLIC_API_URL` (see Accounts → Apple). Then delete a test account on an iPhone and check that Episodic leaves the Apple ID's Sign in with Apple list. Revocation is built but hasn't run against Apple yet.
 - [ ] Accounts: custom SMTP, the two code email templates, and production redirect URLs in Supabase (see Accounts above). Give App Review a demo email account in App Store Connect.
 - [ ] Test nearby sync on two real devices. It needs a development build and hasn't run on hardware yet.
 - [ ] Look at the icon and splash screen on an iPhone in a development build. The Liquid Glass icon was written by `scripts/brand.mjs`, not exported from Icon Composer, and hasn't been seen on a device yet.
