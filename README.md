@@ -10,7 +10,7 @@ An app for iPhone, iPad and Android, plus a web version, built with Expo SDK 57 
 |---|---|---|
 | App | `src/` | Everything for the Free plan: library, reminders, nearby sync, import and export |
 | Library | SQLite on the device | Tracked titles and watched episodes. Never leaves the device on the Free plan |
-| TMDB | Called straight from the app | Search, show and movie pages, movie collections (add a whole series at once), air dates, release dates, streaming services |
+| TMDB | Called straight from the app | Search, show and movie pages, movie collections and franchises (add a whole series at once; franchises are TMDB keywords, so they span shows and movies), air dates, release dates, streaming services |
 | Reminders | Local notifications | One digest per day, planned on the device from cached air dates |
 | Nearby sync | `expo-nearby-connections` | iPhone and iPad sync over Bluetooth or peer-to-peer Wi-Fi (Apple Multipeer Connectivity) |
 | Feedback | `worker/` (Cloudflare Worker) | Turns in-app reports into GitHub issues; also serves a rotatable TMDB token |

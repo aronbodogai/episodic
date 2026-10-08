@@ -12,6 +12,7 @@ const WEB_ICONS: Partial<Record<SFSymbol, IoniconName>> = {
   'bell.fill': 'notifications',
   checkmark: 'checkmark',
   'chevron.right': 'chevron-forward',
+  'square.stack': 'layers-outline',
 };
 
 export function Icon({ name, size = 18, color = 'text' }: { name: SFSymbol; size?: number; color?: ThemeColor }) {
