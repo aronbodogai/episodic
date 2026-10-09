@@ -5,7 +5,7 @@ description: What data Episodic and this website handle, where it goes, how long
 <div class="page">
   <article class="wrap prose">
     <h1>Privacy policy</h1>
-    <p class="updated">Last updated: 8 October 2026</p>
+    <p class="updated">Last updated: 9 October 2026</p>
     <p class="intro">Episodic is an app for iPhone and iPad that keeps track of the shows and movies you watch. It also runs in your browser at <a href="https://app.episodic.aroncreates.com">app.episodic.aroncreates.com</a>. This policy explains what data the app, its web version and this website handle, where it goes and what you can do about it.</p>
 
     <section class="summary" aria-labelledby="short">
@@ -56,7 +56,7 @@ description: What data Episodic and this website handle, where it goes, how long
     </ul>
     <p>If you add a passkey in the web version, your account also holds its public key, a name for it, and when it was added and last used. The private key that signs you in stays with your browser or password manager, and we never receive it. Removing a passkey in Settings → Account → Passkeys deletes what's stored with your account.</p>
     <p>For every account, Supabase also records when it was created and last signed in, and the IP address and device type of your sign-ins. Sign-in records are removed when you sign out or delete the account. Security logs are kept for up to 7 days.</p>
-    <p>We use this to run your account, to send account emails such as address confirmations and password resets (sent through Supabase), and to keep accounts secure. Your library isn't uploaded to your account unless you have Plus: see <a href="#cloud">Cloud sync</a>.</p>
+    <p>We use this to run your account, to send account emails such as address confirmations and password resets (Supabase writes them and Resend delivers them), and to keep accounts secure. Your library isn't uploaded to your account unless you have Plus: see <a href="#cloud">Cloud sync</a>.</p>
 
     <h3 id="cloud">Cloud sync (Plus)</h3>
     <p>Plus is available by invitation for now. With Plus, Episodic keeps a copy of your library in your account with Supabase in Frankfurt, Germany, so every device you sign in on has the same library: the shows and movies you track with their status, reminder setting, rating and watch date, the episodes you've watched, when each of these was added or last changed, and what you removed, so removals reach your other devices too. Your devices sync with it while Episodic is open.</p>
@@ -101,13 +101,14 @@ description: What data Episodic and this website handle, where it goes, how long
           <tr><th scope="row">Supabase</th><td>Accounts, account emails and cloud sync</td><td>Frankfurt, Germany</td></tr>
           <tr><th scope="row">Cloudflare</th><td>The app's server, feedback screenshots, this website, the web version and its reminders, and visit statistics for both websites</td><td>Worldwide network</td></tr>
           <tr><th scope="row">GitHub</th><td>Storing feedback reports</td><td>United States</td></tr>
+          <tr><th scope="row">Resend</th><td>Delivering account emails, such as sign-up codes and password resets</td><td>United States, sent from Ireland</td></tr>
         </tbody>
       </table>
     </div>
     <p>TMDB, and Google or Apple if you sign in with them, receive data directly from you and handle it under their own privacy policies. If you use reminders in the web version, your browser's push service delivers them, encrypted. We don't sell your data or share it for advertising.</p>
 
     <h2 id="transfers">International transfers</h2>
-    <p>Supabase, Cloudflare and GitHub are US companies and may process data outside your country. Where a provider is certified under the EU-U.S. Data Privacy Framework, we rely on that certification. Otherwise, the transfer is covered by the European Commission's standard contractual clauses.</p>
+    <p>Supabase, Cloudflare, GitHub and Resend are US companies and may process data outside your country. Where a provider is certified under the EU-U.S. Data Privacy Framework, we rely on that certification. Otherwise, the transfer is covered by the European Commission's standard contractual clauses.</p>
 
     <h2 id="legal">Legal bases</h2>
     <p>If you're in the European Economic Area, the UK or Switzerland, we process your data:</p>
@@ -121,6 +122,7 @@ description: What data Episodic and this website handle, where it goes, how long
       <li>Your library and settings: on your device until you delete them or the app, or in your browser until you clear its data for the web version.</li>
       <li>Your account, and with Plus the copy of your library in it: until you delete the account.</li>
       <li>Feedback reports: while they're useful for fixing and improving Episodic, or until you ask us to delete them.</li>
+      <li>Account emails: Resend keeps each email, including the address it went to, for 30 days, which shows whether it was delivered.</li>
       <li>Web reminders: until they're delivered, or 12 hours after they were due.</li>
       <li>Technical and security logs: up to 7 days.</li>
       <li>Visit statistics: the full data for 7 days, then a sample of about a tenth of it, kept by Cloudflare.</li>
