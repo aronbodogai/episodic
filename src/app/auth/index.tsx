@@ -1,15 +1,19 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { View } from 'react-native';
 
 import { onThisDevice } from '@/components/format';
 import { SignInOptions } from '@/components/sign-in-options';
 import { Notice, Screen, Txt } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useAlreadySignedIn } from '@/hooks/use-already-signed-in';
 import { useFinishSignIn } from '@/hooks/use-finish-sign-in';
 import { accountsConfigured } from '@/services/auth';
 
 export default function SignInScreen() {
   const finish = useFinishSignIn();
+  const signedIn = useAlreadySignedIn();
+
+  if (signedIn) return <Redirect href="/account" />;
 
   if (!accountsConfigured()) {
     return (

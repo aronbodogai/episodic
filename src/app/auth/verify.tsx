@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -6,6 +6,7 @@ import { onThisDevice } from '@/components/format';
 import { Button, Field, Notice, Screen, Txt } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { codeProblem } from '@/core/auth';
+import { useAlreadySignedIn } from '@/hooks/use-already-signed-in';
 import { useFinishSignIn } from '@/hooks/use-finish-sign-in';
 import { confirmEmail, resendConfirmation } from '@/services/auth';
 
@@ -13,6 +14,7 @@ import { confirmEmail, resendConfirmation } from '@/services/auth';
 export default function VerifyEmailScreen() {
   const { email = '' } = useLocalSearchParams<{ email?: string }>();
   const finish = useFinishSignIn();
+  const signedIn = useAlreadySignedIn();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +47,8 @@ export default function VerifyEmailScreen() {
       setError(e instanceof Error ? e.message : "Couldn't send a new code. Try again.");
     }
   }
+
+  if (signedIn) return <Redirect href="/account" />;
 
   if (!email) {
     return (

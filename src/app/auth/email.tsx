@@ -1,10 +1,11 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View, type TextInput } from 'react-native';
 
 import { Button, Field, Notice, Screen, Segmented, Txt } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { emailProblem, MIN_PASSWORD_LENGTH, passwordProblem } from '@/core/auth';
+import { useAlreadySignedIn } from '@/hooks/use-already-signed-in';
 import { useFinishSignIn } from '@/hooks/use-finish-sign-in';
 import { AuthFailure, registerWithEmail, resendConfirmation, signInWithEmail } from '@/services/auth';
 
@@ -13,6 +14,7 @@ type Mode = 'signin' | 'register';
 export default function EmailSignInScreen() {
   const params = useLocalSearchParams<{ mode?: string }>();
   const finish = useFinishSignIn();
+  const signedIn = useAlreadySignedIn();
   const [mode, setMode] = useState<Mode>(params.mode === 'register' ? 'register' : 'signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -54,6 +56,8 @@ export default function EmailSignInScreen() {
       setBusy(false);
     }
   }
+
+  if (signedIn) return <Redirect href="/account" />;
 
   return (
     <Screen>
