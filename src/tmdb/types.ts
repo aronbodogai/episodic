@@ -14,8 +14,11 @@ export interface TmdbSearchResult {
   title?: string;
   first_air_date?: string;
   release_date?: string;
+  original_name?: string;
+  original_title?: string;
   poster_path: string | null;
   overview?: string;
+  popularity?: number;
 }
 
 export interface TmdbEpisode {
@@ -139,4 +142,5 @@ export interface TmdbMovieDetails {
 export interface TmdbFindResult {
   movie_results: TmdbSearchResult[];
   tv_results: TmdbSearchResult[];
+  tv_episode_results?: { show_id: number; season_number: number; episode_number: number }[];
 }

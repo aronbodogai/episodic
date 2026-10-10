@@ -8,28 +8,60 @@ import { goBack } from '@/components/nav';
 import { Button, Group, Notice, Pill, Row, Screen, Section, Segmented, Txt } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import type { MatchCandidate } from '@/core/importing';
-import { pickTextFile } from '@/services/files';
-import { applyImport, prepareImport, type ImportPreview, type ImportResult } from '@/services/importer';
+import { pickImportFiles } from '@/services/files';
+import {
+  applyImport,
+  chosenMatch,
+  prepareImport,
+  type ImportPreview,
+  type ImportProgress,
+  type ImportResult,
+  type ResolvedRow,
+} from '@/services/importer';
 import { refreshStale } from '@/services/refresh';
 import { useAppState } from '@/state/app-state';
+
+const STEP_LABELS: Record<ImportProgress['step'], string> = {
+  shows: 'Matching shows',
+  episodes: 'Matching episodes',
+  movies: 'Matching movies',
+};
+
+function progressText(p: ImportProgress | null): string {
+  if (!p) return 'Reading the file and matching titles…';
+  const unit = p.step === 'episodes' ? 'seasons' : p.step;
+  return `${STEP_LABELS[p.step]}… ${p.done.toLocaleString()} of ${plural(p.total, unit.slice(0, -1), unit)}`;
+}
+
+function described(c: MatchCandidate): string {
+  return `${c.title}${c.year ? ` (${c.year})` : ''}`;
+}
 
 export default function ImportScreen() {
   const db = useSQLiteContext();
   const { settings, libraryChanged } = useAppState();
   const [preview, setPreview] = useState<ImportPreview | null>(null);
-  const [choices, setChoices] = useState<Map<number, MatchCandidate>>(new Map());
+  const [choices, setChoices] = useState<Map<number, MatchCandidate | null>>(new Map());
   const [mode, setMode] = useState<'merge' | 'replace'>('merge');
   const [busy, setBusy] = useState<'reading' | 'importing' | null>(null);
+  const [progress, setProgress] = useState<ImportProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
 
   async function choose() {
     setError(null);
-    const file = await pickTextFile().catch(() => null);
-    if (!file) return;
-    setBusy('reading');
+    let picked: Awaited<ReturnType<typeof pickImportFiles>>;
     try {
-      setPreview(await prepareImport(file));
+      picked = await pickImportFiles();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "This file can't be read.");
+      return;
+    }
+    if (!picked) return;
+    setBusy('reading');
+    setProgress(null);
+    try {
+      setPreview(await prepareImport(picked, setProgress));
       setChoices(new Map());
     } catch (e) {
       setError(e instanceof Error ? e.message : "This file can't be imported.");
@@ -41,10 +73,11 @@ export default function ImportScreen() {
   function pickCandidate(index: number, options: MatchCandidate[]) {
     showMenu('Which one?', undefined, [
       ...options.map((o) => ({
-        text: `${o.title}${o.year ? ` (${o.year})` : ''}`,
+        text: described(o),
         onPress: () => setChoices((c) => new Map(c).set(index, o)),
       })),
-      { text: 'Skip this one', style: 'cancel' as const },
+      { text: 'Skip this one', onPress: () => setChoices((c) => new Map(c).set(index, null)) },
+      { text: 'Cancel', style: 'cancel' as const },
     ]);
   }
 
@@ -83,22 +116,51 @@ export default function ImportScreen() {
           <Row title="Added" value={String(result.added)} />
           <Row title="Updated" value={String(result.updated)} />
           <Row title="Already in your library" value={String(result.unchanged)} />
+          {result.episodes !== undefined ? <Row title="Watched episodes added" value={result.episodes.toLocaleString()} /> : null}
         </Group>
         <Button title="Done" onPress={() => goBack('/settings')} />
       </Screen>
     );
   }
 
-  const matched = preview?.kind === 'external' ? preview.rows.filter((r, i) => r.match || choices.has(i)).length : 0;
+  const external = preview?.kind === 'external' ? preview : null;
+  const matchOf = (i: number) => (external ? chosenMatch(external, i, choices) : null);
+  const matched = external ? external.rows.filter((_, i) => matchOf(i)).length : 0;
+  const episodes = external ? external.rows.reduce((n, r, i) => n + (matchOf(i) ? (r.episodes?.length ?? 0) : 0), 0) : 0;
+  const unmatched = external ? external.rows.filter((r) => !r.match).length : 0;
+  const guessed = external ? external.rows.filter((r) => r.guessed).length : 0;
+  // Say which rows are shows when an import has both.
+  const mixed = !!external && external.rows.some((r) => r.row.kind === 'tv') && external.rows.some((r) => r.row.kind === 'movie');
+
+  function rowTitle(r: ResolvedRow): string {
+    return `${r.row.title ?? r.row.imdbId ?? 'Unknown'}${r.row.year ? ` (${r.row.year})` : ''}`;
+  }
+
+  function rowSubtitle(r: ResolvedRow, i: number): string {
+    const choice = matchOf(i);
+    const status = choice
+      ? r.match && choice.tmdbId === r.match.tmdbId && r.guessed
+        ? `Best guess: ${described(choice)}`
+        : `Matched to ${described(choice)}`
+      : choices.has(i)
+        ? 'Skipped'
+        : r.options.length
+          ? plural(r.options.length, 'possible match', 'possible matches')
+          : 'No match found on TMDB';
+    const parts = [mixed ? (r.row.kind === 'tv' ? 'Show' : 'Movie') : null, status, r.episodes?.length ? plural(r.episodes.length, 'watched episode') : null];
+    return parts.filter(Boolean).join(' · ');
+  }
 
   return (
     <Screen>
-      <Txt color="textSecondary">Import an Episodic backup, a Letterboxd export, or your IMDb ratings (CSV).</Txt>
+      <Txt color="textSecondary">
+        Import an Episodic backup, a Letterboxd export, your IMDb ratings (CSV), or a TV Time data export (the zip, or the CSV files from it).
+      </Txt>
       <Button title={preview ? 'Choose another file' : 'Choose a file'} variant={preview ? 'secondary' : 'primary'} onPress={choose} />
       {busy === 'reading' ? (
         <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'center' }}>
           <ActivityIndicator />
-          <Txt color="textSecondary">Reading the file and matching titles…</Txt>
+          <Txt color="textSecondary">{progressText(progress)}</Txt>
         </View>
       ) : null}
       {error ? <Notice text={error} tone="error" /> : null}
@@ -128,30 +190,26 @@ export default function ImportScreen() {
         </>
       ) : null}
 
-      {preview?.kind === 'external' ? (
+      {external ? (
         <>
-          <Section title={preview.fileName}>
+          <Section title={external.fileName}>
             <View style={{ flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' }}>
               <Pill label={`${matched} matched`} />
-              {preview.rows.length - matched > 0 ? <Pill dashed label={`${preview.rows.length - matched} need a check`} /> : null}
-              {preview.skipped > 0 ? <Pill dashed label={`${preview.skipped} skipped`} /> : null}
+              {episodes > 0 ? <Pill label={plural(episodes, 'watched episode')} /> : null}
+              {unmatched > 0 ? <Pill dashed label={`${unmatched} need a check`} /> : null}
+              {guessed > 0 ? <Pill dashed label={plural(guessed, 'best guess', 'best guesses')} /> : null}
+              {external.skipped > 0 ? <Pill dashed label={`${external.skipped} skipped`} /> : null}
             </View>
           </Section>
-          {preview.rows.some((r) => !r.match) ? (
+          {unmatched > 0 ? (
             <Section title="Need a check" footer="Titles you skip are left out of the import.">
               <Group>
-                {preview.rows.map((r, i) =>
+                {external.rows.map((r, i) =>
                   r.match ? null : (
                     <Row
                       key={i}
-                      title={`${r.row.title ?? r.row.imdbId ?? 'Unknown'}${r.row.year ? ` (${r.row.year})` : ''}`}
-                      subtitle={
-                        choices.get(i)
-                          ? `Matched to ${choices.get(i)!.title}${choices.get(i)!.year ? ` (${choices.get(i)!.year})` : ''}`
-                          : r.options.length
-                            ? plural(r.options.length, 'possible match', 'possible matches')
-                            : 'No match found on TMDB'
-                      }
+                      title={rowTitle(r)}
+                      subtitle={rowSubtitle(r, i)}
                       right={
                         r.options.length ? (
                           <Button small variant="secondary" title="Choose" onPress={() => pickCandidate(i, r.options)} />
@@ -163,19 +221,39 @@ export default function ImportScreen() {
               </Group>
             </Section>
           ) : null}
+          {guessed > 0 ? (
+            <Section
+              title="Best guesses"
+              footer="These had no release year to go by, so the most popular title with that name was picked. Change any that are wrong."
+            >
+              <Group>
+                {external.rows.map((r, i) =>
+                  r.guessed ? (
+                    <Row
+                      key={i}
+                      title={rowTitle(r)}
+                      subtitle={rowSubtitle(r, i)}
+                      right={<Button small variant="secondary" title="Change" onPress={() => pickCandidate(i, r.options)} />}
+                    />
+                  ) : null,
+                )}
+              </Group>
+            </Section>
+          ) : null}
           <Txt variant="footnote" color="textSecondary">
-            Titles you already have keep their status. Missing watch dates and ratings are filled in. Importing the same file twice changes nothing.
+            Titles you already have keep their status. Missing watch dates and ratings are filled in
+            {episodes > 0 ? ', and watched episodes are added to yours' : ''}. Importing the same file twice changes nothing.
           </Txt>
         </>
       ) : null}
 
       {preview ? (
         <Button
-          title={preview.kind === 'external' ? `Import ${plural(matched, 'title')}` : mode === 'merge' ? 'Merge' : 'Replace library'}
+          title={external ? `Import ${plural(matched, 'title')}` : mode === 'merge' ? 'Merge' : 'Replace library'}
           variant={mode === 'replace' && preview.kind === 'backup' ? 'danger' : 'primary'}
           onPress={confirmImport}
           loading={busy === 'importing'}
-          disabled={preview.kind === 'external' && matched === 0}
+          disabled={!!external && matched === 0}
         />
       ) : null}
     </Screen>

@@ -158,6 +158,14 @@ export const tmdb = {
   findByImdb(imdbId: string) {
     return request<TmdbFindResult>(`/find/${imdbId}`, { external_source: 'imdb_id' });
   },
+
+  /**
+   * TheTVDB numbers shows, seasons and episodes from separate counters, so one ID can find
+   * an unrelated show and episode: read only the results for the kind you looked up.
+   */
+  findByTvdb(tvdbId: number) {
+    return request<TmdbFindResult>(`/find/${tvdbId}`, { external_source: 'tvdb_id' });
+  },
 };
 
 /** Runs `task` over `items` with limited concurrency, keeping well under TMDB's rate limit. */

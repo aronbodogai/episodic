@@ -77,6 +77,17 @@ New seasons and shows that ended or were cancelled, sent by the push server (`wo
 - The Worker calls those functions with the public key and a secret, `ALERT_JOB_KEY`, whose SHA-256 is in `private.server_keys`. To change it, put a new secret on the Worker and update the hash.
 - `TMDB_READ_TOKEN` is also a Worker secret, the same token as in `.env`.
 
+### TV Time import
+
+TV Time's data export is a zip of about 70 CSVs. The app opens it on the device (`fflate`, decompressing only the two files it needs) and reads them in `src/core/tvtime.ts`:
+
+- `tracking-prod-records-v2.csv`: every watched episode, and each show's status. Archived shows become Dropped, "watch later" and not-started shows become Planned.
+- `tracking-prod-records.csv`: movies (watched, or on the watchlist). They carry only a name, and usually no year.
+
+Shows and episodes carry TheTVDB IDs, which TMDB's `/find` resolves. TMDB numbers about one season in twenty differently, mostly anime split into cours, so `mapSeasonEpisodes` looks up the last watched episode of each season: if TMDB numbers it the same, so is the season. Otherwise it checks the first for a constant offset, and only then looks episodes up one by one. On a real export of 11,000 episodes that's about 1,500 TMDB calls (under a minute) instead of 11,000, and it placed 99.8% of the episodes TMDB links the same as looking each one up. Episodes TMDB doesn't link keep TheTVDB's numbers.
+
+Movies without a year match the most popular title of that name only when it's at least twice as popular as the next one, and the import screen lists those best guesses to check. Episode ratings and reactions aren't imported: TV Time stores them as reaction IDs, not stars.
+
 ## Setup
 
 1. Install dependencies:
