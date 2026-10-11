@@ -150,6 +150,13 @@ describe('mapSeasonEpisodes', () => {
     ]);
   });
 
+  it('moves episodes TMDB doesn\'t link like their nearest linked neighbour', async () => {
+    // Money Heist: TheTVDB's part 3 is TMDB's season 2, and TMDB links only its last episode.
+    const { lookup } = lookupFrom({ 3008: [9, 2, 8] });
+    const result = await mapSeasonEpisodes(eps(3, 1, 8), 9, lookup);
+    expect([...result.values()].map((t) => `S${t.season}E${t.episode}`)).toEqual(['S2E1', 'S2E2', 'S2E3', 'S2E4', 'S2E5', 'S2E6', 'S2E7', 'S2E8']);
+  });
+
   it("keeps TheTVDB's numbers when TMDB links nothing, for the show the person picks", async () => {
     const { lookup } = lookupFrom({});
     const result = await mapSeasonEpisodes(eps(3, 1, 2), null, lookup);

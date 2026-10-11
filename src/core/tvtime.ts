@@ -232,9 +232,24 @@ export async function mapSeasonEpisodes(
     for (const e of sorted) result.set(e.tvdbId, asIs(e));
     return result;
   }
+  const hits = new Map<number, NonNullable<Awaited<ReturnType<EpisodeLookup>>>>();
   for (const e of sorted) {
     const hit = e === first ? firstHit : e === last ? lastHit : await lookup(e.tvdbId);
-    result.set(e.tvdbId, hit ?? asIs(e));
+    if (hit) hits.set(e.tvdbId, hit);
+  }
+  // An episode TMDB doesn't link moves like its nearest linked neighbour: in Money Heist,
+  // TheTVDB's part 3 is TMDB's season 2, but TMDB links only its last episode.
+  const linked = sorted.filter((e) => hits.has(e.tvdbId));
+  for (const e of sorted) {
+    const hit = hits.get(e.tvdbId);
+    if (hit) {
+      result.set(e.tvdbId, hit);
+      continue;
+    }
+    const near = linked.reduce((best, n) => (Math.abs(n.episode - e.episode) < Math.abs(best.episode - e.episode) ? n : best));
+    const anchor = hits.get(near.tvdbId)!;
+    const episode = e.episode + anchor.episode - near.episode;
+    result.set(e.tvdbId, episode >= 1 ? { showId: anchor.showId, season: anchor.season, episode } : asIs(e));
   }
   return result;
 }
