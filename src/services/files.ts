@@ -2,6 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { strFromU8, unzipSync } from 'fflate';
 import { Platform } from 'react-native';
 
 import { buildBackup, filterLibrary, serializeBackup, type BackupInclude } from '@/core/backup';
@@ -9,6 +10,7 @@ import { letterboxdCsv, spreadsheetCsv } from '@/core/csv';
 import { addDays, toDateString } from '@/core/dates';
 import { buildIcs, type CalendarItem } from '@/core/ics';
 import { formatEpisodeCode } from '@/core/progress';
+import { isTvTimeFile } from '@/core/tvtime';
 import { upcomingEpisodes, upcomingMovies } from '@/data/cache';
 import { loadLibrary } from '@/data/library';
 
@@ -93,15 +95,54 @@ export async function shareExport(db: SQLiteDatabase, kind: ExportKind, include:
   await Sharing.shareAsync(file.uri, { mimeType: format.mimeType, UTI: format.uti, dialogTitle: 'Export data' });
 }
 
-/** Opens the Files picker and reads the chosen file as text. Returns null when cancelled. */
-export async function pickTextFile(): Promise<{ name: string; text: string } | null> {
+export interface PickedFiles {
+  /** The file's name, or how many were chosen. */
+  name: string;
+  files: { name: string; text: string }[];
+}
+
+function isZip(asset: DocumentPicker.DocumentPickerAsset): boolean {
+  return asset.name.toLowerCase().endsWith('.zip') || (asset.mimeType ?? '').includes('zip');
+}
+
+/**
+ * Opens the Files picker and reads the chosen files as text. Returns null when cancelled.
+ * A zip is opened on the device for the TV Time files inside, the only zip export the importer reads,
+ * so the rest of a 70-file export is never decompressed.
+ */
+export async function pickImportFiles(): Promise<PickedFiles | null> {
   const result = await DocumentPicker.getDocumentAsync({
-    type: ['application/json', 'text/csv', 'text/comma-separated-values', 'text/plain', 'public.comma-separated-values-text'],
+    type: [
+      'application/json',
+      'text/csv',
+      'text/comma-separated-values',
+      'text/plain',
+      'public.comma-separated-values-text',
+      'application/zip',
+      'application/x-zip-compressed',
+    ],
+    multiple: true,
     copyToCacheDirectory: true,
   });
   if (result.canceled) return null;
-  const asset = result.assets[0];
-  // On the web the picked file is a blob URL, which expo-file-system can't open.
-  const text = Platform.OS === 'web' ? await (await fetch(asset.uri)).text() : await new File(asset.uri).text();
-  return { name: asset.name, text };
+  const files: PickedFiles['files'] = [];
+  for (const asset of result.assets) {
+    // On the web the picked file is a blob URL, which expo-file-system can't open.
+    if (isZip(asset)) {
+      const bytes =
+        Platform.OS === 'web' ? new Uint8Array(await (await fetch(asset.uri)).arrayBuffer()) : await new File(asset.uri).bytes();
+      let entries: Record<string, Uint8Array>;
+      try {
+        entries = unzipSync(bytes, { filter: (entry) => isTvTimeFile(entry.name) });
+      } catch {
+        throw new Error(`${asset.name} isn't a zip file that can be opened.`);
+      }
+      if (Object.keys(entries).length === 0) throw new Error(`${asset.name} isn't a TV Time data export.`);
+      for (const [name, data] of Object.entries(entries)) files.push({ name, text: strFromU8(data) });
+    } else {
+      const text = Platform.OS === 'web' ? await (await fetch(asset.uri)).text() : await new File(asset.uri).text();
+      files.push({ name: asset.name, text });
+    }
+  }
+  return { name: result.assets.length === 1 ? result.assets[0].name : `${result.assets.length} files`, files };
 }

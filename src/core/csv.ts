@@ -1,5 +1,5 @@
 import { normalizeDate } from './dates';
-import type { Library } from './types';
+import type { Library, TitleState } from './types';
 
 type Cell = string | number | null | undefined;
 
@@ -103,7 +103,7 @@ export function letterboxdCsv(library: Library): string {
   return toCsv(rows);
 }
 
-export type ExternalSource = 'letterboxd' | 'imdb';
+export type ExternalSource = 'letterboxd' | 'imdb' | 'tvtime';
 
 /** One row from another app's export, before it's matched to TMDB. */
 export interface ExternalWatch {
@@ -116,6 +116,8 @@ export interface ExternalWatch {
   watchedDate: string | null;
   /** Half stars, 0.5 to 5. */
   rating: number | null;
+  /** Where the other app had it, when it says. */
+  state?: TitleState;
 }
 
 function columnFinder(header: string[]) {
@@ -129,7 +131,7 @@ function columnFinder(header: string[]) {
   };
 }
 
-export function detectCsvSource(header: string[]): ExternalSource | null {
+export function detectCsvSource(header: string[]): 'letterboxd' | 'imdb' | null {
   const col = columnFinder(header);
   if (col('const') >= 0 && col('your rating') >= 0) return 'imdb';
   const hasTitle = col('title', 'name') >= 0;
@@ -150,7 +152,7 @@ function imdbKind(titleType: string): 'movie' | 'tv' | null {
 }
 
 /** Reads a Letterboxd export or import file, or an IMDb ratings export. */
-export function parseExternalCsv(text: string): { source: ExternalSource; rows: ExternalWatch[]; skipped: number } {
+export function parseExternalCsv(text: string): { source: 'letterboxd' | 'imdb'; rows: ExternalWatch[]; skipped: number } {
   const [header, ...body] = parseCsv(text);
   const source = header ? detectCsvSource(header) : null;
   if (!header || !source) {
