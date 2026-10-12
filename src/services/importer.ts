@@ -104,12 +104,13 @@ function tvTimeRow(kind: 'tv' | 'movie', fields: Pick<ExternalWatch, 'title' | '
   return { source: 'tvtime', kind, tmdbId: null, imdbId: null, rating: null, ...fields };
 }
 
-async function resolveTvTimeShow(show: TvTimeShow): Promise<Pick<ResolvedRow, 'match' | 'options'>> {
+/** `byId` when TMDB links the show's TheTVDB ID; otherwise the match is only a title search's. */
+async function resolveTvTimeShow(show: TvTimeShow): Promise<Pick<ResolvedRow, 'match' | 'options'> & { byId: boolean }> {
   const hit = (await soft(() => tmdb.findByTvdb(show.tvdbId)))?.tv_results[0];
-  if (hit) return { match: candidate(hit), options: [candidate(hit)] };
+  if (hit) return { match: candidate(hit), options: [candidate(hit)], byId: true };
   const { title, year } = splitShowName(show.name);
   const search = title ? await soft(() => tmdb.searchTv(title)) : null;
-  return search ? pickMatch({ title, year }, search.results.map(candidate)) : { match: null, options: [] };
+  return { ...(search ? pickMatch({ title, year }, search.results.map(candidate)) : { match: null, options: [] }), byId: false };
 }
 
 async function resolveTvTimeMovie(movie: TvTimeMovie): Promise<Pick<ResolvedRow, 'match' | 'options' | 'guessed'>> {
@@ -170,7 +171,7 @@ async function prepareTvTime(
   const rows: ResolvedRow[] = [];
   const elsewhere = new Map<number, { show: TvTimeShow; episodes: ImportedEpisode[] }>();
   data.shows.forEach((show, i) => {
-    const { match, options } = showMatches[i];
+    const { match, options, byId } = showMatches[i];
     const watched = byShow.get(show.tvdbId) ?? [];
     const own: ImportedEpisode[] = [];
     for (const e of watched) {
@@ -183,8 +184,9 @@ async function prepareTvTime(
         elsewhere.set(t.showId, other);
       }
     }
-    // A show TMDB doesn't know, whose episodes all went to other shows, is fully covered by those.
-    if (!match && watched.length > 0 && own.length === 0) return;
+    // A show TMDB doesn't know by ID, whose episodes all went to other shows, is fully covered by those.
+    // A title search's match for it would be another show with that name (The Haunting, India, 2023).
+    if (!byId && watched.length > 0 && own.length === 0) return;
     rows.push({ row: tvTimeRow('tv', { title: show.name, year: null, watchedDate: null, state: show.state }), match, options, episodes: own });
   });
   for (const [showId, { show, episodes }] of elsewhere) {
