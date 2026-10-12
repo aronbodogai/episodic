@@ -22,6 +22,7 @@ export interface MovieSummary {
   digital: string | null;
   physical: string | null;
   runtime: number | null;
+  genres: string[];
   overview: string | null;
   backdropPath: string | null;
   refreshedAt: string;
@@ -45,6 +46,7 @@ type EpisodeRow = {
   name: string | null;
   air_date: string | null;
   episode_type: string | null;
+  runtime: number | null;
 };
 
 type MovieRow = {
@@ -54,6 +56,7 @@ type MovieRow = {
   digital: string | null;
   physical: string | null;
   runtime: number | null;
+  genres: string | null;
   overview: string | null;
   backdrop_path: string | null;
   refreshed_at: string;
@@ -66,6 +69,7 @@ const toEpisode = (r: EpisodeRow): CatalogEpisode => ({
   name: r.name,
   airDate: r.air_date,
   episodeType: r.episode_type,
+  runtime: r.runtime,
 });
 
 export async function saveShow(db: SQLiteDatabase, show: ShowSummary, episodes: readonly CatalogEpisode[]): Promise<void> {
@@ -84,11 +88,11 @@ export async function saveShow(db: SQLiteDatabase, show: ShowSummary, episodes: 
     );
     await txn.runAsync('DELETE FROM episode_cache WHERE show_id = ?', show.tmdbId);
     const stmt = await txn.prepareAsync(
-      'INSERT INTO episode_cache (show_id, season, episode, name, air_date, episode_type) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT INTO episode_cache (show_id, season, episode, name, air_date, episode_type, runtime) VALUES (?, ?, ?, ?, ?, ?, ?)',
     );
     try {
       for (const e of episodes) {
-        await stmt.executeAsync([show.tmdbId, e.season, e.episode, e.name, e.airDate, e.episodeType]);
+        await stmt.executeAsync([show.tmdbId, e.season, e.episode, e.name, e.airDate, e.episodeType, e.runtime]);
       }
     } finally {
       await stmt.finalizeAsync();
@@ -154,14 +158,15 @@ export async function upcomingEpisodes(db: SQLiteDatabase, from: string, to: str
 
 export async function saveMovie(db: SQLiteDatabase, m: MovieSummary): Promise<void> {
   await db.runAsync(
-    `INSERT OR REPLACE INTO movie_cache (tmdb_id, region, theatrical, digital, physical, runtime, overview, backdrop_path, refreshed_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR REPLACE INTO movie_cache (tmdb_id, region, theatrical, digital, physical, runtime, genres, overview, backdrop_path, refreshed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     m.tmdbId,
     m.region,
     m.theatrical,
     m.digital,
     m.physical,
     m.runtime,
+    JSON.stringify(m.genres),
     m.overview,
     m.backdropPath,
     m.refreshedAt,
@@ -178,6 +183,7 @@ export async function getMovie(db: SQLiteDatabase, tmdbId: number): Promise<Movi
     digital: r.digital,
     physical: r.physical,
     runtime: r.runtime,
+    genres: r.genres ? (JSON.parse(r.genres) as string[]) : [],
     overview: r.overview,
     backdropPath: r.backdrop_path,
     refreshedAt: r.refreshed_at,
@@ -232,10 +238,15 @@ export async function staleTitles(
   );
   const movies = await db.getAllAsync<{ tmdb_id: number }>(
     `SELECT t.tmdb_id FROM titles t LEFT JOIN movie_cache m ON m.tmdb_id = t.tmdb_id
-     WHERE t.type = 'movie' AND t.deleted = 0 AND t.state IN ('planned', 'watching')
-       AND (m.refreshed_at IS NULL OR m.refreshed_at < ? OR m.region != ?)`,
+     WHERE t.type = 'movie' AND t.deleted = 0
+       AND (
+         (t.state IN ('planned', 'watching') AND (m.refreshed_at IS NULL OR m.refreshed_at < ? OR m.region != ?))
+         OR (t.state = 'completed' AND (m.refreshed_at IS NULL OR m.genres IS NULL OR m.refreshed_at < ?))
+       )`,
     before,
     region,
+    // Watched movies are only fetched for their runtime and genres, so a stale cache that has them is fine.
+    '',
   );
   return [
     ...shows.map((r) => ({ type: 'tv' as const, tmdbId: r.tmdb_id })),

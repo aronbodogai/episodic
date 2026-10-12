@@ -31,6 +31,12 @@ export function watched(season: number, episode: number, overrides: Partial<Watc
   };
 }
 
-export function ep(season: number, episode: number, airDate: string | null, episodeType: string | null = 'standard'): CatalogEpisode {
-  return { showId: 1, season, episode, name: `E${episode}`, airDate, episodeType };
+export function ep(
+  season: number,
+  episode: number,
+  airDate: string | null,
+  episodeType: string | null = 'standard',
+  runtime: number | null = null,
+): CatalogEpisode {
+  return { showId: 1, season, episode, name: `E${episode}`, airDate, episodeType, runtime };
 }

@@ -46,6 +46,7 @@ export default function SeasonScreen() {
             name: e.name || null,
             airDate: normalizeDate(e.air_date),
             episodeType: e.episode_type ?? null,
+            runtime: e.runtime ?? null,
           })),
         ),
       (e: unknown) => setError(e instanceof Error ? e.message : "Couldn't load this season."),
