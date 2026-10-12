@@ -105,6 +105,15 @@ function isZip(asset: DocumentPicker.DocumentPickerAsset): boolean {
   return asset.name.toLowerCase().endsWith('.zip') || (asset.mimeType ?? '').includes('zip');
 }
 
+async function webFileBytes(asset: DocumentPicker.DocumentPickerAsset): Promise<Uint8Array> {
+  const buffer = asset.file ? await asset.file.arrayBuffer() : await (await fetch(asset.uri)).arrayBuffer();
+  return new Uint8Array(buffer);
+}
+
+function webFileText(asset: DocumentPicker.DocumentPickerAsset): Promise<string> {
+  return asset.file ? asset.file.text() : fetch(asset.uri).then((res) => res.text());
+}
+
 /**
  * Opens the Files picker and reads the chosen files as text. Returns null when cancelled.
  * A zip is opened on the device for the TV Time files inside, the only zip export the importer reads,
@@ -127,10 +136,10 @@ export async function pickImportFiles(): Promise<PickedFiles | null> {
   if (result.canceled) return null;
   const files: PickedFiles['files'] = [];
   for (const asset of result.assets) {
-    // On the web the picked file is a blob URL, which expo-file-system can't open.
+    // On the web expo-file-system can't open the picked blob URL, and fetching it can fail
+    // ("Failed to fetch"), so read the browser File the picker hands back.
     if (isZip(asset)) {
-      const bytes =
-        Platform.OS === 'web' ? new Uint8Array(await (await fetch(asset.uri)).arrayBuffer()) : await new File(asset.uri).bytes();
+      const bytes = Platform.OS === 'web' ? await webFileBytes(asset) : await new File(asset.uri).bytes();
       let entries: Record<string, Uint8Array>;
       try {
         entries = unzipSync(bytes, { filter: (entry) => isTvTimeFile(entry.name) });
@@ -140,7 +149,7 @@ export async function pickImportFiles(): Promise<PickedFiles | null> {
       if (Object.keys(entries).length === 0) throw new Error(`${asset.name} isn't a TV Time data export.`);
       for (const [name, data] of Object.entries(entries)) files.push({ name, text: strFromU8(data) });
     } else {
-      const text = Platform.OS === 'web' ? await (await fetch(asset.uri)).text() : await new File(asset.uri).text();
+      const text = Platform.OS === 'web' ? await webFileText(asset) : await new File(asset.uri).text();
       files.push({ name: asset.name, text });
     }
   }
