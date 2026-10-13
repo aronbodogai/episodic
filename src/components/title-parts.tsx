@@ -1,8 +1,11 @@
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
+import { playUrl, unavailableReason, type PlexKind } from '@/core/plex';
 import { TITLE_STATES, type MediaType, type TitleState } from '@/core/types';
+import { usePlex } from '@/hooks/use-plex';
 import { useTheme } from '@/hooks/use-theme';
 import { ensureNotificationPermission, reminderSupport } from '@/services/reminders';
 import { logoUrl } from '@/tmdb/images';
@@ -10,7 +13,7 @@ import type { TmdbProvider } from '@/tmdb/types';
 
 import { stateLabel } from './format';
 import { showMenu } from './menu';
-import { Icon, Poster, Txt } from './ui';
+import { Icon, Poster, Row, Txt } from './ui';
 
 export function TitleHeader({
   name,
@@ -125,3 +128,35 @@ const styles = StyleSheet.create({
   logo: { width: 40, height: 40, borderRadius: 9 },
   stars: { flexDirection: 'row', gap: Spacing.two },
 });
+
+/**
+ * "Play on Plex": opens the title in Plex when a connected server has it.
+ * Greyed out when Plex isn't connected or the title isn't on any server, and says which.
+ */
+export function PlexRow({ kind, tmdbId }: { kind: PlexKind; tmdbId: number }) {
+  const plex = usePlex(kind, tmdbId);
+  if (plex.status === 'available') {
+    return (
+      <Row
+        title="Play on Plex"
+        subtitle="On one of your servers"
+        onPress={() => Linking.openURL(playUrl(plex.item)).catch(() => showMenu("Couldn't open Plex"))}
+        chevron
+      />
+    );
+  }
+  const reason = unavailableReason(plex.status);
+  return (
+    <Row
+      title="Play on Plex"
+      subtitle={reason}
+      hint={reason}
+      dimmed
+      onPress={() =>
+        plex.status === 'disconnected'
+          ? showMenu('Plex', reason, [{ text: 'Not now', style: 'cancel' }, { text: 'Connect Plex', onPress: () => router.push('/plex') }])
+          : showMenu('Plex', reason)
+      }
+    />
+  );
+}

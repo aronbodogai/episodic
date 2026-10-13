@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { formatDate, stateLabel } from '@/components/format';
-import { chooseState, confirmReminders, Providers, StarRating, TitleHeader } from '@/components/title-parts';
+import { chooseState, confirmReminders, PlexRow, Providers, StarRating, TitleHeader } from '@/components/title-parts';
 import { Button, Group, Notice, Poster, Row, Screen, Section, ToggleRow, Txt } from '@/components/ui';
 import { toDateString, yearOf } from '@/core/dates';
 import { getMovie } from '@/data/cache';
@@ -126,6 +126,10 @@ export default function MovieScreen() {
           <Row title="Mark watched" onPress={() => add(true)} disabled={busy || !name} chevron />
         </Group>
       )}
+
+      <Group>
+        <PlexRow kind="movie" tmdbId={tmdbId} />
+      </Group>
 
       {details?.overview ? <Txt color="textSecondary">{details.overview}</Txt> : null}
 

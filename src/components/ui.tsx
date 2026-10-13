@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { Children, isValidElement, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -157,6 +158,8 @@ export function Row({
   chevron,
   destructive,
   disabled,
+  dimmed,
+  hint,
   interactiveLeft,
   numberOfLines = 1,
 }: {
@@ -170,9 +173,14 @@ export function Row({
   chevron?: boolean;
   destructive?: boolean;
   disabled?: boolean;
+  /** Looks disabled but still takes presses, so it can say why it's unavailable. */
+  dimmed?: boolean;
+  /** Shown on hover on the web. */
+  hint?: string;
   interactiveLeft?: boolean;
   numberOfLines?: number;
 }) {
+  const tooltip = hint && Platform.OS === 'web' ? ({ title: hint } as object) : {};
   const body = (
     <>
       {interactiveLeft ? null : left}
@@ -203,7 +211,7 @@ export function Row({
     </>
   );
   return (
-    <View style={[styles.row, disabled && { opacity: 0.45 }]}>
+    <View style={[styles.row, (disabled || dimmed) && { opacity: 0.45 }]} {...tooltip}>
       {interactiveLeft ? left : null}
       {onPress || onLongPress ? (
         <Pressable
