@@ -8,7 +8,7 @@ import { Platform } from 'react-native';
  */
 
 export const DATABASE_NAME = 'episodic.db';
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -108,6 +108,18 @@ CREATE INDEX titles_unsynced ON titles (synced) WHERE synced = 0;
 CREATE INDEX watched_unsynced ON watched (synced) WHERE synced = 0;
 `);
     version = 2;
+  }
+
+  if (version === 2) {
+    // Time Machine adds up watch time, so it needs episode runtimes and movie genres. The cache is
+    // marked stale so the next refresh fetches them for titles that were cached before.
+    await db.execAsync(`
+ALTER TABLE episode_cache ADD COLUMN runtime INTEGER;
+ALTER TABLE movie_cache ADD COLUMN genres TEXT;
+UPDATE show_cache SET refreshed_at = '';
+UPDATE movie_cache SET refreshed_at = '';
+`);
+    version = 3;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

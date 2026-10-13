@@ -54,6 +54,7 @@ export default function AppTabs() {
       }}>
       <Tabs.Screen name="index" options={{ title: 'Up next', tabBarIcon: tabIcon('play-circle-outline') }} />
       <Tabs.Screen name="upcoming" options={{ title: 'Upcoming', tabBarIcon: tabIcon('calendar-outline') }} />
+      <Tabs.Screen name="stats" options={{ title: 'Time Machine', tabBarIcon: tabIcon('time-outline') }} />
       <Tabs.Screen name="search" options={{ title: 'Search', tabBarIcon: tabIcon('search-outline') }} />
       <Tabs.Screen name="library" options={{ title: 'Library', tabBarIcon: tabIcon('grid-outline') }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: tabIcon('settings-outline') }} />

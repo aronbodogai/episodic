@@ -55,6 +55,8 @@ export interface CatalogEpisode {
   airDate: string | null;
   /** TMDB `episode_type`, for example "standard", "mid_season" or "finale". */
   episodeType: string | null;
+  /** Minutes, when TMDB knows it. */
+  runtime: number | null;
 }
 
 export function titleKey(t: Pick<TrackedTitle, 'type' | 'tmdbId'>): string {

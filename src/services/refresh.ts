@@ -23,6 +23,7 @@ export async function refreshShow(db: SQLiteDatabase, tmdbId: number): Promise<T
       name: e.name || null,
       airDate: normalizeDate(e.air_date),
       episodeType: e.episode_type ?? null,
+      runtime: e.runtime ?? null,
     })),
   );
 
@@ -72,6 +73,7 @@ export async function refreshMovie(db: SQLiteDatabase, tmdbId: number, region: s
     region,
     ...regionReleases(details, region),
     runtime: details.runtime,
+    genres: details.genres.map((g) => g.name),
     overview: details.overview || null,
     backdropPath: details.backdrop_path,
     refreshedAt: nowIso(),

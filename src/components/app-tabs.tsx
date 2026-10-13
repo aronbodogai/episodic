@@ -21,6 +21,10 @@ export default function AppTabs() {
         <NativeTabs.Trigger.Label>Upcoming</NativeTabs.Trigger.Label>
         {icon('calendar', 'calendar_month')}
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="stats">
+        <NativeTabs.Trigger.Label>Time Machine</NativeTabs.Trigger.Label>
+        {icon('clock.arrow.circlepath', 'history')}
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="search">
         <NativeTabs.Trigger.Label>Search</NativeTabs.Trigger.Label>
         {icon('magnifyingglass', 'search')}
