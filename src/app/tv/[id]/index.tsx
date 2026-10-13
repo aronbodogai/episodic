@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { formatDay, formatDate, stateLabel } from '@/components/format';
 import { goBack } from '@/components/nav';
-import { chooseState, confirmReminders, Providers, TitleHeader } from '@/components/title-parts';
+import { chooseState, confirmReminders, PlexRow, Providers, TitleHeader } from '@/components/title-parts';
 import { Button, Group, Notice, ProgressBar, Row, Screen, Section, ToggleRow, Txt } from '@/components/ui';
 import { toDateString, yearOf } from '@/core/dates';
 import { formatEpisodeCode, seasonProgress, type SeasonProgress } from '@/core/progress';
@@ -122,6 +122,10 @@ export default function ShowScreen() {
       ) : (
         <Button title="Track this show" onPress={track} loading={busy} disabled={!name} />
       )}
+
+      <Group>
+        <PlexRow kind="tv" tmdbId={tmdbId} />
+      </Group>
 
       {details?.overview ? <Txt color="textSecondary">{details.overview}</Txt> : null}
 
