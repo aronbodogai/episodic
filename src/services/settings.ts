@@ -2,12 +2,16 @@ import { getLocales } from 'expo-localization';
 import { kv } from './kv';
 
 import type { ReminderPrefs } from '@/core/digest';
+import type { TitleLanguage } from '@/core/title-language';
+import { setTitleLanguage } from '@/tmdb/client';
 
 /** Preferences stay on the device, like the library. */
 export interface Settings {
   onboarded: boolean;
   /** ISO 3166-1 country code for release dates and streaming services. */
   region: string;
+  /** The language titles are shown in: the device's, or always English. */
+  titleLanguage: TitleLanguage;
   digestHour: number;
   digestMinute: number;
   reminders: ReminderPrefs;
@@ -19,6 +23,7 @@ export function defaultSettings(): Settings {
   return {
     onboarded: false,
     region: getLocales()[0]?.regionCode ?? 'US',
+    titleLanguage: 'device',
     digestHour: 9,
     digestMinute: 0,
     reminders: { episodes: true, premieresFinales: true, movieDigital: true },
@@ -31,13 +36,16 @@ export function loadSettings(): Settings {
     const raw = kv.get(KEY);
     if (!raw) return defaults;
     const saved = JSON.parse(raw) as Partial<Settings>;
-    return { ...defaults, ...saved, reminders: { ...defaults.reminders, ...saved.reminders } };
+    const settings = { ...defaults, ...saved, reminders: { ...defaults.reminders, ...saved.reminders } };
+    setTitleLanguage(settings.titleLanguage);
+    return settings;
   } catch {
     return defaults;
   }
 }
 
 export function saveSettings(settings: Settings): void {
+  setTitleLanguage(settings.titleLanguage);
   kv.set(KEY, JSON.stringify(settings));
 }
 
