@@ -1,5 +1,6 @@
 import { getLocales } from 'expo-localization';
 
+import { ENGLISH, needsEnglishFallback, requestLanguage, type TitleLanguage } from '@/core/title-language';
 import type { MediaType } from '@/core/types';
 import { getTmdbConfig, tmdbTokenRejected } from '@/services/config';
 
@@ -32,8 +33,15 @@ type Params = Record<string, string | number | boolean | undefined>;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+let titleLanguage: TitleLanguage = 'device';
+
+/** Set from the saved settings, so every request asks TMDB for the chosen language. */
+export function setTitleLanguage(preference: TitleLanguage) {
+  titleLanguage = preference;
+}
+
 function language(): string {
-  return getLocales()[0]?.languageTag ?? 'en-US';
+  return requestLanguage(titleLanguage, getLocales()[0]?.languageTag ?? ENGLISH);
 }
 
 function query(params: Params): string {
@@ -81,17 +89,46 @@ async function request<T>(path: string, params: Params = {}): Promise<T> {
 /** TMDB allows 20 appended sub-requests per call. */
 const MAX_APPEND = 20;
 
+/**
+ * Titles TMDB has no translation for come back in their original language. Ask once more in English
+ * and use those titles instead, so a Japanese anime reads as its English name.
+ */
+async function withEnglishTitles(path: string, params: Params, page: TmdbPaged<TmdbSearchResult>) {
+  if (!page.results.some((r) => needsEnglishFallback(searchNames(r), language()))) return page;
+  try {
+    const english = await request<TmdbPaged<TmdbSearchResult>>(path, { ...params, language: ENGLISH });
+    const byId = new Map(english.results.map((r) => [r.id, r]));
+    for (const r of page.results) {
+      const en = byId.get(r.id);
+      if (!en || !needsEnglishFallback(searchNames(r), language())) continue;
+      if (r.name !== undefined && en.name) r.name = en.name;
+      if (r.title !== undefined && en.title) r.title = en.title;
+    }
+  } catch {
+    // The original titles are still right, just not translated.
+  }
+  return page;
+}
+
+function searchNames(r: TmdbSearchResult) {
+  return { name: r.name ?? r.title, originalName: r.original_name ?? r.original_title, originalLanguage: r.original_language };
+}
+
+function pagedWithEnglish(path: string, params: Params = {}) {
+  return request<TmdbPaged<TmdbSearchResult>>(path, params).then((page) => withEnglishTitles(path, params, page));
+}
+
 export const tmdb = {
   searchMulti(q: string, page = 1) {
-    return request<TmdbPaged<TmdbSearchResult>>('/search/multi', { query: q, page, include_adult: false });
+    return pagedWithEnglish('/search/multi', { query: q, page, include_adult: false });
   },
 
   searchMovie(q: string, year?: number | null) {
-    return request<TmdbPaged<TmdbSearchResult>>('/search/movie', { query: q, year: year ?? undefined, include_adult: false });
+    return pagedWithEnglish('/search/movie', { query: q, year: year ?? undefined, include_adult: false });
   },
 
   searchTv(q: string, year?: number | null) {
-    return request<TmdbPaged<TmdbSearchResult>>('/search/tv', {
+    return pagedWithEnglish('/search/tv', {
       query: q,
       first_air_date_year: year ?? undefined,
       include_adult: false,
@@ -99,13 +136,22 @@ export const tmdb = {
   },
 
   trendingTv() {
-    return request<TmdbPaged<TmdbSearchResult>>('/trending/tv/week');
+    return pagedWithEnglish('/trending/tv/week');
   },
 
-  tvDetails(id: number, extra: string[] = []) {
-    return request<TmdbTvDetails>(`/tv/${id}`, {
+  async tvDetails(id: number, extra: string[] = []) {
+    const details = await request<TmdbTvDetails>(`/tv/${id}`, {
       append_to_response: ['external_ids', 'watch/providers', ...extra].slice(0, MAX_APPEND).join(','),
     });
+    if (needsEnglishFallback({ name: details.name, originalName: details.original_name, originalLanguage: details.original_language }, language())) {
+      try {
+        const english = await request<{ name: string }>(`/tv/${id}`, { language: ENGLISH });
+        if (english.name) details.name = english.name;
+      } catch {
+        // Keep the original title.
+      }
+    }
+    return details;
   },
 
   /** Show details plus every listed season, batched to stay under the append limit. */
@@ -120,8 +166,17 @@ export const tmdb = {
     return responses.flatMap((r, i) => batches[i].map((n) => r[`season/${n}`]).filter((s) => s !== undefined));
   },
 
-  movieDetails(id: number) {
-    return request<TmdbMovieDetails>(`/movie/${id}`, { append_to_response: 'release_dates,watch/providers' });
+  async movieDetails(id: number) {
+    const details = await request<TmdbMovieDetails>(`/movie/${id}`, { append_to_response: 'release_dates,watch/providers' });
+    if (needsEnglishFallback({ name: details.title, originalName: details.original_title, originalLanguage: details.original_language }, language())) {
+      try {
+        const english = await request<{ title: string }>(`/movie/${id}`, { language: ENGLISH });
+        if (english.title) details.title = english.title;
+      } catch {
+        // Keep the original title.
+      }
+    }
+    return details;
   },
 
   searchCollection(q: string) {

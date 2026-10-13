@@ -51,6 +51,12 @@ export default function SettingsScreen() {
             chevron
           />
           <Row title="Region" value={regionName(settings.region)} onPress={() => router.push('/region')} chevron />
+          <Row
+            title="Title language"
+            value={settings.titleLanguage === 'english' ? 'English' : 'Device'}
+            onPress={() => router.push('/title-language')}
+            chevron
+          />
         </Group>
       </Section>
 

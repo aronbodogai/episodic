@@ -66,6 +66,7 @@ export default function RootLayout() {
               <Stack.Screen name="import" options={{ title: 'Import' }} />
               <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
               <Stack.Screen name="region" options={{ title: 'Region' }} />
+              <Stack.Screen name="title-language" options={{ title: 'Title language' }} />
               <Stack.Screen name="feedback/index" options={{ title: 'Send feedback', presentation: 'modal' }} />
               <Stack.Screen name="feedback/reports" options={{ title: 'Your reports' }} />
               <Stack.Screen name="about" options={{ title: 'About & credits' }} />

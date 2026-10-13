@@ -16,6 +16,7 @@ export interface TmdbSearchResult {
   release_date?: string;
   original_name?: string;
   original_title?: string;
+  original_language?: string;
   poster_path: string | null;
   overview?: string;
   popularity?: number;
@@ -68,6 +69,8 @@ export interface TmdbGenre {
 export interface TmdbTvDetails {
   id: number;
   name: string;
+  original_name?: string;
+  original_language?: string;
   first_air_date: string | null;
   status: string;
   number_of_seasons: number;
@@ -126,6 +129,8 @@ export interface TmdbKeyword {
 export interface TmdbMovieDetails {
   id: number;
   title: string;
+  original_title?: string;
+  original_language?: string;
   release_date: string | null;
   runtime: number | null;
   status: string;
