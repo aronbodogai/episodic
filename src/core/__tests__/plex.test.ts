@@ -1,4 +1,4 @@
-import { itemKey, parseEntries, parseSections, parseServers, playUrl, unavailableReason } from '../plex';
+import { appUrl, itemKey, parseEntries, parseSections, parseServers, playUrl, unavailableReason } from '../plex';
 
 describe('parseServers', () => {
   it('keeps servers only, with the secure direct address first and the relay last', () => {
@@ -63,6 +63,7 @@ describe('links', () => {
     expect(playUrl({ machineId: 'abc', ratingKey: '10' })).toBe(
       'https://app.plex.tv/desktop/#!/server/abc/details?key=%2Flibrary%2Fmetadata%2F10',
     );
+    expect(appUrl({ machineId: 'abc', ratingKey: '10' })).toBe('plex://preplay/?metadataKey=%2Flibrary%2Fmetadata%2F10&server=abc');
     expect(itemKey('tv', 5)).toBe('tv:5');
     expect(unavailableReason('disconnected')).toMatch(/isn't connected/);
     expect(unavailableReason('unavailable')).toMatch(/Not on any/);

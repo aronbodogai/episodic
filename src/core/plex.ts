@@ -97,7 +97,12 @@ export function parseEntries(json: unknown, kind: PlexKind): { entries: PlexEntr
   return { entries, total: container?.totalSize ?? container?.size ?? 0 };
 }
 
-/** Opens in the Plex app when it is installed (a universal link), and in Plex on the web otherwise. */
+/** Opens the title in the Plex app on iPhone. The same link Seerr uses. */
+export function appUrl(item: PlexItem): string {
+  return `plex://preplay/?metadataKey=${encodeURIComponent(`/library/metadata/${item.ratingKey}`)}&server=${item.machineId}`;
+}
+
+/** Opens the title in Plex on the web. */
 export function playUrl(item: PlexItem): string {
   const key = encodeURIComponent(`/library/metadata/${item.ratingKey}`);
   return `https://app.plex.tv/desktop/#!/server/${item.machineId}/details?key=${key}`;

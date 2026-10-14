@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
-import { playUrl, unavailableReason, type PlexKind } from '@/core/plex';
+import { appUrl, playUrl, unavailableReason, type PlexKind } from '@/core/plex';
 import { TITLE_STATES, type MediaType, type TitleState } from '@/core/types';
 import { usePlex } from '@/hooks/use-plex';
 import { useTheme } from '@/hooks/use-theme';
@@ -140,7 +140,12 @@ export function PlexRow({ kind, tmdbId }: { kind: PlexKind; tmdbId: number }) {
       <Row
         title="Play on Plex"
         subtitle="On one of your servers"
-        onPress={() => Linking.openURL(playUrl(plex.item)).catch(() => showMenu("Couldn't open Plex"))}
+        onPress={() =>
+          // The Plex app when it's installed, Plex on the web otherwise.
+          (Platform.OS === 'web' ? Promise.reject() : Linking.openURL(appUrl(plex.item)))
+            .catch(() => Linking.openURL(playUrl(plex.item)))
+            .catch(() => showMenu("Couldn't open Plex"))
+        }
         chevron
       />
     );
