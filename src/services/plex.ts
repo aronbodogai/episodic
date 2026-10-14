@@ -110,6 +110,7 @@ export interface PlexLogin {
  */
 export async function beginPlexLogin(signal: AbortSignal): Promise<PlexLogin> {
   const popup = Platform.OS === 'web' ? window.open('about:blank', '_blank') : null;
+  if (Platform.OS === 'web' && !popup) throw new Error("The Plex sign in window was blocked. Allow pop-ups for this site and try again.");
   let pin: { id: number; code: string };
   try {
     const res = await fetch('https://plex.tv/api/v2/pins?strong=true', { method: 'POST', headers: headers() });
@@ -119,7 +120,7 @@ export async function beginPlexLogin(signal: AbortSignal): Promise<PlexLogin> {
     popup?.close();
     throw new Error(e instanceof Error && e.message.startsWith('Plex') ? e.message : "Couldn't reach plex.tv.");
   }
-  const url = `https://app.plex.tv/auth#?clientID=${encodeURIComponent(clientId())}&code=${pin.code}&context%5Bdevice%5D%5Bproduct%5D=Episodic`;
+  const url = `https://app.plex.tv/auth/#!?clientID=${encodeURIComponent(clientId())}&code=${pin.code}&context%5Bdevice%5D%5Bproduct%5D=Episodic`;
   if (popup) popup.location.href = url;
 
   const done = (async () => {
@@ -127,7 +128,13 @@ export async function beginPlexLogin(signal: AbortSignal): Promise<PlexLogin> {
     while (Date.now() < deadline) {
       if (signal.aborted) throw new Error('Cancelled.');
       await new Promise((r) => setTimeout(r, 1500));
-      const check = (await getJson(`https://plex.tv/api/v2/pins/${pin.id}?code=${pin.code}`)) as { authToken?: string | null };
+      let check: { authToken?: string | null };
+      try {
+        check = (await getJson(`https://plex.tv/api/v2/pins/${pin.id}?code=${pin.code}`)) as { authToken?: string | null };
+      } catch {
+        // A dropped request (the phone switching to the Plex window, say) shouldn't end the sign in.
+        continue;
+      }
       if (check.authToken) {
         popup?.close();
         await finishLogin(check.authToken);
