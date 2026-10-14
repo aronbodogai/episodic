@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
-import { DatabaseInUse } from '@/components/database-in-use';
+import { DatabaseInUse, NoStorage, storageAvailable } from '@/components/database-in-use';
 
 /**
  * On the web the database lives in the browser's private file system (OPFS), and only one page
@@ -9,6 +9,8 @@ import { DatabaseInUse } from '@/components/database-in-use';
  *
  * - Another open tab shows "Use here" instead of crashing. Pressing it asks the tab that has
  *   the library to step aside: that tab reloads without opening the database.
+ * - A browser that won't give the page a file system at all (Safari's Private Browsing) gets a
+ *   screen saying so instead of a crash.
  * - On arrival, a page says hello on a BroadcastChannel. A copy of this site that the browser
  *   froze in its back/forward cache (the page left behind for Google sign-in) is thrown away
  *   when a message reaches it, which frees the database.
@@ -18,7 +20,7 @@ const PAUSED_KEY = 'episodic.database-paused';
 /** How long to wait for the lock before offering "Use here", in case no tab answers. */
 const PATIENCE_MS = 1500;
 
-type Phase = 'waiting' | 'blocked' | 'ready' | 'paused';
+type Phase = 'waiting' | 'blocked' | 'ready' | 'paused' | 'no-storage';
 
 function readPaused(): boolean {
   try {
@@ -47,9 +49,21 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<Phase>(() => (readPaused() ? 'paused' : 'waiting'));
 
   useEffect(() => {
+    let cancelled = false;
+    const storage = storageAvailable();
+    storage.then((ok) => {
+      if (!ok && !cancelled) setPhase('no-storage');
+    });
+    // Opening the database without storage crashes, so "ready" waits for the check.
+    const ready = () =>
+      storage.then((ok) => {
+        if (ok && !cancelled) setPhase('ready');
+      });
     if (readPaused() || typeof navigator.locks === 'undefined') {
-      if (typeof navigator.locks === 'undefined') setTimeout(() => setPhase('ready'));
-      return;
+      if (typeof navigator.locks === 'undefined') ready();
+      return () => {
+        cancelled = true;
+      };
     }
     const channel = new BroadcastChannel(NAME);
     let holding = false;
@@ -77,12 +91,13 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
       .request(NAME, () => {
         holding = true;
         clearTimeout(patience);
-        setPhase('ready');
+        ready();
         return held;
       })
-      .catch(() => setPhase('ready'));
+      .catch(() => ready());
 
     return () => {
+      cancelled = true;
       clearTimeout(patience);
       release();
       channel.close();
@@ -99,6 +114,7 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
     }
   }
 
+  if (phase === 'no-storage') return <NoStorage onRetry={() => window.location.reload()} />;
   if (phase === 'ready') return children;
   if (phase === 'waiting') return null;
   return <DatabaseInUse onUseHere={takeOver} />;
