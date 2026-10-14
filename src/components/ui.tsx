@@ -180,7 +180,10 @@ export function Row({
   interactiveLeft?: boolean;
   numberOfLines?: number;
 }) {
-  const tooltip = hint && Platform.OS === 'web' ? ({ title: hint } as object) : {};
+  // react-native-web drops a `title` prop, so the browser tooltip is set on the element itself.
+  const tooltip = (node: View | null) => {
+    if (hint && Platform.OS === 'web') (node as unknown as HTMLElement | null)?.setAttribute('title', hint);
+  };
   const body = (
     <>
       {interactiveLeft ? null : left}
@@ -211,7 +214,7 @@ export function Row({
     </>
   );
   return (
-    <View style={[styles.row, (disabled || dimmed) && { opacity: 0.45 }]} {...tooltip}>
+    <View ref={tooltip} style={[styles.row, (disabled || dimmed) && { opacity: 0.45 }]}>
       {interactiveLeft ? left : null}
       {onPress || onLongPress ? (
         <Pressable
