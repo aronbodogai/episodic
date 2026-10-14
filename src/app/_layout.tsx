@@ -13,7 +13,7 @@ import { Platform, useColorScheme } from 'react-native';
 import { Bootstrap } from '@/components/bootstrap';
 import { CloudSync } from '@/components/cloud-sync';
 import { DatabaseGate } from '@/components/database-gate';
-import { DatabaseInUse, isDatabaseInUse } from '@/components/database-in-use';
+import { DatabaseInUse, isDatabaseInUse, isStorageUnavailable, NoStorage } from '@/components/database-in-use';
 import { MenuHost } from '@/components/menu';
 import { Colors } from '@/constants/theme';
 import { DATABASE_NAME, migrateDb } from '@/data/db';
@@ -31,6 +31,9 @@ configureNotificationHandler();
 export function ErrorBoundary(props: ErrorBoundaryProps) {
   if (Platform.OS === 'web' && isDatabaseInUse(props.error)) {
     return <DatabaseInUse stuck onUseHere={() => window.location.reload()} />;
+  }
+  if (Platform.OS === 'web' && isStorageUnavailable(props.error)) {
+    return <NoStorage onRetry={() => window.location.reload()} />;
   }
   return <RouterErrorBoundary {...props} />;
 }
