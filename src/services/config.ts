@@ -18,6 +18,9 @@ export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, '
  */
 export const PLUS_ENABLED = process.env.EXPO_PUBLIC_PLUS === '1';
 
+/** Shows Plex: the Settings row, the Plex screen and Play on Plex. Off until signing in to Plex works. EXPO_PUBLIC_PLEX=1 turns it on. */
+export const PLEX_ENABLED = process.env.EXPO_PUBLIC_PLEX === '1';
+
 interface RemoteConfig {
   tmdbBaseUrl?: string;
   tmdbToken?: string;

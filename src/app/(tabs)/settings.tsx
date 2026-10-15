@@ -5,7 +5,7 @@ import { providerLabel } from '@/components/sign-in-options';
 import { Group, Row, Screen, Section } from '@/components/ui';
 import { usePlexConnected } from '@/hooks/use-plex';
 import { accountsConfigured } from '@/services/auth';
-import { PLUS_ENABLED } from '@/services/config';
+import { PLEX_ENABLED, PLUS_ENABLED } from '@/services/config';
 import { regionName } from '@/services/settings';
 import { useAppState } from '@/state/app-state';
 
@@ -59,7 +59,9 @@ export default function SettingsScreen() {
             onPress={() => router.push('/title-language')}
             chevron
           />
-          <Row title="Plex" value={plexConnected ? 'Connected' : 'Not connected'} onPress={() => router.push('/plex')} chevron />
+          {PLEX_ENABLED ? (
+            <Row title="Plex" value={plexConnected ? 'Connected' : 'Not connected'} onPress={() => router.push('/plex')} chevron />
+          ) : null}
         </Group>
       </Section>
 

@@ -17,7 +17,7 @@ import { DatabaseInUse, isDatabaseInUse, isStorageUnavailable, NoStorage } from 
 import { MenuHost } from '@/components/menu';
 import { Colors } from '@/constants/theme';
 import { DATABASE_NAME, migrateDb } from '@/data/db';
-import { PLUS_ENABLED } from '@/services/config';
+import { PLEX_ENABLED, PLUS_ENABLED } from '@/services/config';
 import { configureNotificationHandler } from '@/services/reminders';
 import { AppStateProvider } from '@/state/app-state';
 
@@ -69,7 +69,9 @@ export default function RootLayout() {
               <Stack.Screen name="import" options={{ title: 'Import' }} />
               <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
               <Stack.Screen name="region" options={{ title: 'Region' }} />
-              <Stack.Screen name="plex" options={{ title: 'Plex' }} />
+              <Stack.Protected guard={PLEX_ENABLED}>
+                <Stack.Screen name="plex" options={{ title: 'Plex' }} />
+              </Stack.Protected>
               <Stack.Screen name="title-language" options={{ title: 'Title language' }} />
               <Stack.Screen name="feedback/index" options={{ title: 'Send feedback', presentation: 'modal' }} />
               <Stack.Screen name="feedback/reports" options={{ title: 'Your reports' }} />

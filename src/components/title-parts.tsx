@@ -7,6 +7,7 @@ import { playUrl, unavailableReason, type PlexKind } from '@/core/plex';
 import { TITLE_STATES, type MediaType, type TitleState } from '@/core/types';
 import { usePlex } from '@/hooks/use-plex';
 import { useTheme } from '@/hooks/use-theme';
+import { PLEX_ENABLED } from '@/services/config';
 import { ensureNotificationPermission, reminderSupport } from '@/services/reminders';
 import { logoUrl } from '@/tmdb/images';
 import type { TmdbProvider } from '@/tmdb/types';
@@ -132,8 +133,13 @@ const styles = StyleSheet.create({
 /**
  * "Play on Plex": opens the title in Plex when a connected server has it.
  * Greyed out when Plex isn't connected or the title isn't on any server, and says which.
+ * Hidden unless Plex is turned on (PLEX_ENABLED).
  */
-export function PlexRow({ kind, tmdbId }: { kind: PlexKind; tmdbId: number }) {
+export function PlexRow(props: { kind: PlexKind; tmdbId: number }) {
+  return PLEX_ENABLED ? <PlexButton {...props} /> : null;
+}
+
+function PlexButton({ kind, tmdbId }: { kind: PlexKind; tmdbId: number }) {
   const plex = usePlex(kind, tmdbId);
   if (plex.status === 'available') {
     return (

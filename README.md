@@ -430,6 +430,7 @@ What the web build can't cover: nearby sync, notifications, Sign in with Apple, 
 - Plus: in-app purchase, server alerts for announcements, calendar feed.
 - Exact episode air times (TVmaze). TMDB only has dates, so a US evening episode can appear a day early in Europe.
 - Shake to report a bug, and a home screen widget.
+- Plex sign in. Plex is built (Settings → Plex and Play on Plex on title pages) but hidden unless `EXPO_PUBLIC_PLEX=1`, because connecting a Plex account doesn't work yet. Start from the `fix/plex-csp` branch (pull request 15): it lets the web app reach plex.tv and `*.plex.direct` and follows Seerr's sign in flow.
 
 ## Data sources
 
