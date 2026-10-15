@@ -1,7 +1,8 @@
 import { Platform } from 'react-native';
 
+import { airDay } from '@/core/airtime';
 import { daysBetween, fromDateString } from '@/core/dates';
-import type { MediaType, TitleState } from '@/core/types';
+import type { CatalogEpisode, MediaType, TitleState } from '@/core/types';
 
 /** Where the library lives, for copy like "Your library stays on this iPhone." */
 export const thisDevice =
@@ -20,6 +21,18 @@ export function formatDay(date: string, today: string): string {
 
 export function formatDate(date: string): string {
   return fromDateString(date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** An air time in the device's time zone and clock style, like "21:00" or "9:00 PM". */
+export function formatAirTime(stamp: string): string {
+  return new Date(stamp).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+/** "Tomorrow at 03:00" for an episode with an air time, "Tomorrow" for one with only a date. */
+export function formatAirDay(e: Pick<CatalogEpisode, 'airDate' | 'airStamp'>, today: string): string | null {
+  const day = airDay(e);
+  if (!day) return null;
+  return e.airStamp ? `${formatDay(day, today)} at ${formatAirTime(e.airStamp)}` : formatDay(day, today);
 }
 
 export function formatTime(hour: number, minute: number): string {

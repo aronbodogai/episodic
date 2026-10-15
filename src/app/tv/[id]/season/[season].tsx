@@ -1,9 +1,10 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
-import { formatDate } from '@/components/format';
+import { formatAirTime, formatDate } from '@/components/format';
 import { showMenu } from '@/components/menu';
 import { Button, CheckCircle, EmptyState, Group, Notice, Pill, Row, Screen, Txt } from '@/components/ui';
+import { airDay } from '@/core/airtime';
 import { normalizeDate, toDateString, yearOf } from '@/core/dates';
 import { episodesUpTo, isAired, seKey, showProgress } from '@/core/progress';
 import type { CatalogEpisode } from '@/core/types';
@@ -45,6 +46,7 @@ export default function SeasonScreen() {
             episode: e.episode_number,
             name: e.name || null,
             airDate: normalizeDate(e.air_date),
+            airStamp: null,
             episodeType: e.episode_type ?? null,
             runtime: e.runtime ?? null,
           })),
@@ -116,6 +118,7 @@ export default function SeasonScreen() {
             const isWatched = watched.has(seKey(e.season, e.episode));
             const hasAired = isAired(e, today);
             const isNext = next?.season === e.season && next.episode === e.episode;
+            const day = airDay(e);
             return (
               <Row
                 key={e.episode}
@@ -129,7 +132,13 @@ export default function SeasonScreen() {
                   />
                 }
                 title={`E${e.episode} · ${e.name ?? 'Untitled'}`}
-                subtitle={e.airDate ? formatDate(e.airDate) : 'Not dated yet'}
+                subtitle={
+                  !day
+                    ? 'Not dated yet'
+                    : e.airStamp && !hasAired
+                      ? `${formatDate(day)} at ${formatAirTime(e.airStamp)}`
+                      : formatDate(day)
+                }
                 disabled={!hasAired && !isWatched}
                 right={
                   isNext ? (

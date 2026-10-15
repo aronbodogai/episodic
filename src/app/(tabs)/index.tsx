@@ -3,7 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { formatDay, plural } from '@/components/format';
+import { formatAirDay, plural } from '@/components/format';
 import { CheckCircle, EmptyState, Group, Poster, Row, Screen, Section, Txt } from '@/components/ui';
 import { toDateString } from '@/core/dates';
 import { formatEpisodeCode, showProgress, type ShowProgress } from '@/core/progress';
@@ -30,8 +30,9 @@ function detail(entry: Entry, today: string): string {
         ? `${plural(progress.toCatchUp, 'episode')} to catch up`
         : 'Last aired episode';
   }
-  if (progress.upcoming?.airDate) {
-    return `${formatEpisodeCode(progress.upcoming.season, progress.upcoming.episode)} · ${formatDay(progress.upcoming.airDate, today)}`;
+  const airs = progress.upcoming ? formatAirDay(progress.upcoming, today) : null;
+  if (progress.upcoming && airs) {
+    return `${formatEpisodeCode(progress.upcoming.season, progress.upcoming.episode)} · ${airs}`;
   }
   return 'No new episodes announced';
 }

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable } from 'react-native';
 
 import { openCalendarMenu } from '@/components/calendar-menu';
-import { formatDay } from '@/components/format';
+import { formatAirTime, formatDay } from '@/components/format';
 import { Badge, EmptyState, Group, Icon, Poster, Row, Screen, Section, Txt } from '@/components/ui';
 import { addDays, toDateString } from '@/core/dates';
 import { HORIZON_DAYS } from '@/core/digest';
@@ -37,9 +37,9 @@ export default function UpcomingScreen() {
     const items: Item[] = [
       ...episodes.map((e) => ({
         key: `ep-${e.showId}-${e.season}-${e.episode}`,
-        date: e.airDate!,
+        date: e.day,
         title: e.showName,
-        detail: `${formatEpisodeCode(e.season, e.episode)}${e.episode === 1 ? ' · Season premiere' : e.episodeType === 'finale' ? ' · Season finale' : e.name ? ` · ${e.name}` : ''}`,
+        detail: `${formatEpisodeCode(e.season, e.episode)}${e.airStamp ? ` · ${formatAirTime(e.airStamp)}` : ''}${e.episode === 1 ? ' · Season premiere' : e.episodeType === 'finale' ? ' · Season finale' : e.name ? ` · ${e.name}` : ''}`,
         posterPath: e.posterPath,
         remind: e.remind,
         href: `/tv/${e.showId}` as const,

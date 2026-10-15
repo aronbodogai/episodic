@@ -5,7 +5,7 @@ description: What data Episodic and this website handle, where it goes, how long
 <div class="page">
   <article class="wrap prose">
     <h1>Privacy policy</h1>
-    <p class="updated">Last updated: 9 October 2026</p>
+    <p class="updated">Last updated: 15 October 2026</p>
     <p class="intro">Episodic is an app for iPhone and iPad that keeps track of the shows and movies you watch. It also runs in your browser at <a href="https://app.episodic.aroncreates.com">app.episodic.aroncreates.com</a>. This policy explains what data the app, its web version and this website handle, where it goes and what you can do about it.</p>
 
     <section class="summary" aria-labelledby="short">
@@ -14,7 +14,7 @@ description: What data Episodic and this website handle, where it goes, how long
         <li>Your library (the shows and movies you track, the episodes you've watched and your ratings) is stored on your devices. We only have a copy if you use cloud sync, which comes with Plus.</li>
         <li>Episodic has no ads, doesn't track you across apps or websites, and we never sell data. The iPhone and iPad app has no analytics. This website and the web version count visits with Cloudflare Web Analytics, which sets no cookies and doesn't identify you.</li>
         <li>Every feature works without an account.</li>
-        <li>Show and movie information comes straight from TMDB, so your device contacts TMDB directly.</li>
+        <li>Show and movie information comes straight from TMDB, and episode air times from TVmaze, so your device contacts them directly.</li>
       </ul>
     </section>
 
@@ -38,6 +38,7 @@ description: What data Episodic and this website handle, where it goes, how long
     <h3 id="tmdb">Show and movie information</h3>
     <p>Search results, show and movie details, release dates, posters and where-to-watch information come from The Movie Database (TMDB). The app requests them directly from TMDB, so TMDB receives your IP address, your device's language, what you search for and which titles the app loads. When you import a file, the app looks up the titles in it on TMDB in the same way. These requests don't pass through us, and TMDB handles them under <a href="https://www.themoviedb.org/privacy-policy">its own privacy policy</a>.</p>
     <p>Where-to-watch information is provided to TMDB by JustWatch. Your device only contacts JustWatch if you open one of its links.</p>
+    <p>Exact episode air times come from TVmaze. For shows with episodes airing around now, the app requests them directly from TVmaze, so TVmaze receives your IP address and the TheTVDB or IMDb IDs of those shows. These requests don't pass through us, and TVmaze handles them under <a href="https://www.tvmaze.com/site/privacy">its own privacy policy</a>.</p>
 
     <h3 id="config">App configuration</h3>
     <p>When it starts, the app asks our server for its current settings, such as the key it uses for TMDB. The server runs on Cloudflare, which receives your IP address to deliver the request. The server's technical logs can include your IP address and approximate location, such as your country, and are kept for up to 7 days to fix problems and prevent abuse.</p>
@@ -85,7 +86,7 @@ description: What data Episodic and this website handle, where it goes, how long
     <p>This website is hosted by Cloudflare. It uses no cookies, and no third-party content apart from Cloudflare's visit statistics, described under <a href="#analytics">Visit statistics</a>. Cloudflare processes your IP address to deliver pages and protect the site from attacks.</p>
 
     <h3 id="web">The web version</h3>
-    <p>The web version is also hosted by Cloudflare, which processes your IP address to deliver it. Apart from nearby sync, which it doesn't have, it works like the app: it gets show and movie information directly from TMDB, and accounts work the same way. Its reminders work as described under <a href="#reminders">Reminders</a>. It uses no cookies or ads, and counts visits as described under <a href="#analytics">Visit statistics</a>.</p>
+    <p>The web version is also hosted by Cloudflare, which processes your IP address to deliver it. Apart from nearby sync, which it doesn't have, it works like the app: it gets show and movie information directly from TMDB and air times from TVmaze, and accounts work the same way. Its reminders work as described under <a href="#reminders">Reminders</a>. It uses no cookies or ads, and counts visits as described under <a href="#analytics">Visit statistics</a>.</p>
 
     <h3 id="analytics">Visit statistics</h3>
     <p>This website and the web version use Cloudflare Web Analytics to count visits and see how fast pages load. Cloudflare adds a small script to each page. For each page you open, it reports the address without anything after a "?", the site that linked to it, your browser, operating system and device type, and how long the page took to load. In the web version, the address can show which show or movie you opened. Cloudflare works out your country from your IP address.</p>
@@ -105,7 +106,7 @@ description: What data Episodic and this website handle, where it goes, how long
         </tbody>
       </table>
     </div>
-    <p>TMDB, and Google or Apple if you sign in with them, receive data directly from you and handle it under their own privacy policies. If you use reminders in the web version, your browser's push service delivers them, encrypted. We don't sell your data or share it for advertising.</p>
+    <p>TMDB and TVmaze, and Google or Apple if you sign in with them, receive data directly from you and handle it under their own privacy policies. If you use reminders in the web version, your browser's push service delivers them, encrypted. We don't sell your data or share it for advertising.</p>
 
     <h2 id="transfers">International transfers</h2>
     <p>Supabase, Cloudflare, GitHub and Resend are US companies and may process data outside your country. Where a provider is certified under the EU-U.S. Data Privacy Framework, we rely on that certification. Otherwise, the transfer is covered by the European Commission's standard contractual clauses.</p>

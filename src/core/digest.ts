@@ -1,3 +1,4 @@
+import { airDay } from './airtime';
 import { addDays, fromDateString, toDateString } from './dates';
 import { formatEpisodeCode } from './progress';
 import type { CatalogEpisode } from './types';
@@ -44,11 +45,13 @@ export function classifyEpisode(e: Pick<CatalogEpisode, 'episode' | 'episodeType
   return 'episode';
 }
 
+/** On the local day the episode airs (`airDay`), so a US evening episode reaches Europe the next morning. */
 export function episodeRelease(showName: string, e: CatalogEpisode): ReleaseItem | null {
-  if (!e.airDate || e.season === 0) return null;
+  const date = airDay(e);
+  if (!date || e.season === 0) return null;
   return {
     key: `ep:${e.showId}:${e.season}:${e.episode}`,
-    date: e.airDate,
+    date,
     kind: classifyEpisode(e),
     title: showName,
     code: formatEpisodeCode(e.season, e.episode),
