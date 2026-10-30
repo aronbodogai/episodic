@@ -1,8 +1,10 @@
 import type { TvmazeEpisode } from '@/core/airtime';
+import { normalizeDate } from '@/core/dates';
 import { rateLimiter } from '@/core/rate-limit';
+import type { AnnouncedSeason } from '@/core/renewal';
 
 /**
- * TVmaze, for exact air times (https://www.tvmaze.com/api). Called straight from the device like TMDB:
+ * TVmaze, for exact air times and announced seasons (https://www.tvmaze.com/api). Called straight from the device like TMDB:
  * no key, and every endpoint allows cross-origin requests, so the web app can call it too.
  * The data is CC BY-SA 4.0: the About screen credits TVmaze and links to it.
  */
@@ -65,4 +67,20 @@ export const tvmaze = {
   episodes(showId: number) {
     return request<TvmazeEpisode[]>(`/shows/${showId}/episodes`);
   },
+
+  /** The show's status and seasons, including announced ones without a date. Null when TVmaze no longer has the show. */
+  async renewal(showId: number): Promise<{ status: string; seasons: AnnouncedSeason[] } | null> {
+    const show = await request<TvmazeShow>(`/shows/${showId}?embed=seasons`);
+    if (!show) return null;
+    return {
+      status: show.status,
+      seasons: (show._embedded?.seasons ?? []).map((s) => ({ number: s.number, airDate: normalizeDate(s.premiereDate) })),
+    };
+  },
 };
+
+interface TvmazeShow {
+  /** "Running", "Ended", "To Be Determined" or "In Development". */
+  status: string;
+  _embedded?: { seasons?: { number: number; premiereDate: string | null }[] };
+}
