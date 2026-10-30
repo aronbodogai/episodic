@@ -1,17 +1,19 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
-import { formatAirTime, formatDay, formatDate, stateLabel } from '@/components/format';
+import { formatAirTime, formatDay, formatDate, renewalLabel, stateLabel } from '@/components/format';
 import { goBack } from '@/components/nav';
 import { chooseState, confirmReminders, PlexRow, Providers, TitleHeader } from '@/components/title-parts';
 import { Button, Group, Notice, ProgressBar, Row, Screen, Section, ToggleRow, Txt } from '@/components/ui';
 import { airDay } from '@/core/airtime';
 import { normalizeDate, toDateString, yearOf } from '@/core/dates';
 import { formatEpisodeCode, seasonProgress, type SeasonProgress } from '@/core/progress';
+import { renewalStatus, type RenewalInput } from '@/core/renewal';
 import type { CatalogEpisode } from '@/core/types';
 import { getEpisodes, getShow } from '@/data/cache';
 import { getTitle, watchedSet } from '@/data/library';
 import { useLibraryActions } from '@/hooks/use-library-actions';
+import { needsTvmazeRenewal, tmdbRenewalInput, tvmazeRenewal } from '@/services/renewal';
 import { useAppState, useLibraryQuery } from '@/state/app-state';
 import { tmdb } from '@/tmdb/client';
 import type { TmdbTvDetails } from '@/tmdb/types';
@@ -48,6 +50,24 @@ export default function ShowScreen() {
   useEffect(() => {
     tmdb.tvDetails(tmdbId).then(setDetails, (e: unknown) => setError(e instanceof Error ? e.message : 'Could not load this show.'));
   }, [tmdbId]);
+
+  // TVmaze lists renewals TMDB is often slow to pick up. Waits for the cache, whose TVmaze ID saves a lookup,
+  // and skips shows that are airing or over, where TMDB alone is enough.
+  const fromTmdb = details ? tmdbRenewalInput(details) : null;
+  const knownTvmazeId = data ? (data.show?.tvmazeId ?? null) : undefined;
+  const askTvmaze = !!fromTmdb && needsTvmazeRenewal(fromTmdb);
+  const [fromTvmaze, setFromTvmaze] = useState<RenewalInput['tvmaze']>(null);
+  useEffect(() => {
+    if (!details || !askTvmaze || knownTvmazeId === undefined) return;
+    let cancelled = false;
+    tvmazeRenewal(details, knownTvmazeId).then((r) => {
+      if (!cancelled) setFromTvmaze(r.renewal);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [details, askTvmaze, knownTvmazeId]);
+  const renewal = fromTmdb ? renewalLabel(renewalStatus({ ...fromTmdb, tvmaze: fromTvmaze }, today)) : null;
 
   const tracked = data?.title ?? null;
   const name = details?.name ?? tracked?.name ?? '';
@@ -106,7 +126,7 @@ export default function ShowScreen() {
         name={name}
         posterPath={details?.poster_path ?? tracked?.posterPath}
         meta={[year, genres.slice(0, 2).join(', '), details ? `${details.number_of_seasons} seasons` : null].filter(Boolean).join(' · ')}
-        status={next && nextAirs ? `${formatEpisodeCode(next.season_number, next.episode_number)} airs ${nextAirs}` : status}
+        status={next && nextAirs ? `${formatEpisodeCode(next.season_number, next.episode_number)} airs ${nextAirs}` : (renewal ?? status)}
       />
 
       {tracked ? (

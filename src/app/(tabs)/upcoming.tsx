@@ -4,12 +4,12 @@ import { useState } from 'react';
 import { Pressable } from 'react-native';
 
 import { openCalendarMenu } from '@/components/calendar-menu';
-import { formatAirTime, formatDay } from '@/components/format';
+import { formatAirTime, formatDate, formatDay } from '@/components/format';
 import { Badge, EmptyState, Group, Icon, Poster, Row, Screen, Section, Txt } from '@/components/ui';
 import { addDays, toDateString } from '@/core/dates';
 import { HORIZON_DAYS } from '@/core/digest';
 import { formatEpisodeCode } from '@/core/progress';
-import { upcomingEpisodes, upcomingMovies } from '@/data/cache';
+import { confirmedShows, upcomingEpisodes, upcomingMovies } from '@/data/cache';
 import { calendarFeedConfigured } from '@/services/calendar';
 import { PLUS_ENABLED } from '@/services/config';
 import { useAppState, useLibraryQuery } from '@/state/app-state';
@@ -58,7 +58,10 @@ export default function UpcomingScreen() {
     for (const item of items.sort((a, b) => a.date.localeCompare(b.date))) {
       byDate.set(item.date, [...(byDate.get(item.date) ?? []), item]);
     }
-    return [...byDate.entries()];
+    // Shows whose next season is confirmed but not on the calendar yet, because it has no date or starts later.
+    const listed = new Set(episodes.map((e) => e.showId));
+    const confirmed = (await confirmedShows(db)).filter((s) => !listed.has(s.showId) && (s.date === null || s.date >= today));
+    return { days: [...byDate.entries()], confirmed };
   }, today);
 
   async function addToCalendar() {
@@ -90,13 +93,13 @@ export default function UpcomingScreen() {
           </Pressable>
         ) : undefined
       }>
-      {data && data.length === 0 ? (
+      {data && data.days.length === 0 && data.confirmed.length === 0 ? (
         <EmptyState
           title="Nothing dated yet"
           message="Air dates for the shows and movies you track appear here as soon as TMDB has them."
         />
       ) : null}
-      {(data ?? []).map(([date, items]) => (
+      {(data?.days ?? []).map(([date, items]) => (
         <Section key={date} title={formatDay(date, today)}>
           <Group>
             {items.map((item) => (
@@ -116,6 +119,25 @@ export default function UpcomingScreen() {
           </Group>
         </Section>
       ))}
+      {data && data.confirmed.length > 0 ? (
+        <Section title="Confirmed, coming later">
+          <Group>
+            {data.confirmed.map((s) => (
+              <Row
+                key={s.showId}
+                onPress={() => router.push(`/tv/${s.showId}`)}
+                left={<Poster path={s.posterPath} title={s.name} width={34} />}
+                title={s.name}
+                subtitle={
+                  <Txt variant="mono" color="textSecondary" numberOfLines={1}>
+                    {s.date ? `Season ${s.season} · ${formatDate(s.date)}` : `Season ${s.season} · no date yet`}
+                  </Txt>
+                }
+              />
+            ))}
+          </Group>
+        </Section>
+      ) : null}
     </Screen>
   );
 }

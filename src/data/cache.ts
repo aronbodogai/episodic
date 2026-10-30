@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { airDay, compareAir } from '@/core/airtime';
 import { addDays } from '@/core/dates';
+import type { Renewal } from '@/core/renewal';
 import type { CatalogEpisode } from '@/core/types';
 
 import { inTransaction } from './db';
@@ -16,6 +17,8 @@ export interface ShowSummary {
   genres: string[];
   /** The show on TVmaze, for air times. Null until it's found there. */
   tvmazeId: number | null;
+  /** Whether another season is coming, as of the last refresh. Null until it's worked out. */
+  renewal: Renewal | null;
   refreshedAt: string;
 }
 
@@ -41,6 +44,7 @@ type ShowRow = {
   overview: string | null;
   genres: string | null;
   tvmaze_id: number | null;
+  renewal: string | null;
   refreshed_at: string;
 };
 
@@ -82,8 +86,8 @@ const toEpisode = (r: EpisodeRow): CatalogEpisode => ({
 export async function saveShow(db: SQLiteDatabase, show: ShowSummary, episodes: readonly CatalogEpisode[]): Promise<void> {
   await inTransaction(db, async (txn) => {
     await txn.runAsync(
-      `INSERT OR REPLACE INTO show_cache (tmdb_id, status, next_air_date, season_count, backdrop_path, overview, genres, tvmaze_id, refreshed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT OR REPLACE INTO show_cache (tmdb_id, status, next_air_date, season_count, backdrop_path, overview, genres, tvmaze_id, renewal, refreshed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       show.tmdbId,
       show.status,
       show.nextAirDate,
@@ -92,6 +96,7 @@ export async function saveShow(db: SQLiteDatabase, show: ShowSummary, episodes: 
       show.overview,
       JSON.stringify(show.genres),
       show.tvmazeId,
+      show.renewal ? JSON.stringify(show.renewal) : null,
       show.refreshedAt,
     );
     await txn.runAsync('DELETE FROM episode_cache WHERE show_id = ?', show.tmdbId);
@@ -108,6 +113,14 @@ export async function saveShow(db: SQLiteDatabase, show: ShowSummary, episodes: 
   });
 }
 
+function parseRenewal(raw: string | null): Renewal | null {
+  try {
+    return raw ? (JSON.parse(raw) as Renewal) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getShow(db: SQLiteDatabase, tmdbId: number): Promise<ShowSummary | null> {
   const r = await db.getFirstAsync<ShowRow>('SELECT * FROM show_cache WHERE tmdb_id = ?', tmdbId);
   if (!r) return null;
@@ -120,6 +133,7 @@ export async function getShow(db: SQLiteDatabase, tmdbId: number): Promise<ShowS
     overview: r.overview,
     genres: r.genres ? (JSON.parse(r.genres) as string[]) : [],
     tvmazeId: r.tvmaze_id,
+    renewal: parseRenewal(r.renewal),
     refreshedAt: r.refreshed_at,
   };
 }
@@ -176,6 +190,33 @@ export async function upcomingEpisodes(db: SQLiteDatabase, from: string, to: str
   return out.sort(
     (a, b) => compareAir(a, b) || a.showName.localeCompare(b.showName) || a.season - b.season || a.episode - b.episode,
   );
+}
+
+export interface ConfirmedShow {
+  showId: number;
+  name: string;
+  posterPath: string | null;
+  remind: boolean;
+  season: number;
+  /** When the season premieres, or null while it has no date. */
+  date: string | null;
+}
+
+/** Shows being watched or planned with another season confirmed, as of their last refresh. */
+export async function confirmedShows(db: SQLiteDatabase): Promise<ConfirmedShow[]> {
+  const rows = await db.getAllAsync<{ tmdb_id: number; name: string; poster_path: string | null; remind: number; renewal: string }>(
+    `SELECT t.tmdb_id, t.name, t.poster_path, t.remind, s.renewal
+     FROM titles t JOIN show_cache s ON s.tmdb_id = t.tmdb_id
+     WHERE t.type = 'tv' AND t.deleted = 0 AND t.state IN ('watching', 'planned') AND s.renewal IS NOT NULL`,
+  );
+  const out: ConfirmedShow[] = [];
+  for (const r of rows) {
+    const renewal = parseRenewal(r.renewal);
+    if (renewal?.kind === 'confirmed') {
+      out.push({ showId: r.tmdb_id, name: r.name, posterPath: r.poster_path, remind: r.remind === 1, season: renewal.season, date: renewal.date });
+    }
+  }
+  return out.sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.name.localeCompare(b.name));
 }
 
 export async function saveMovie(db: SQLiteDatabase, m: MovieSummary): Promise<void> {

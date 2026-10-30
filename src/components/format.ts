@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 
 import { airDay } from '@/core/airtime';
 import { daysBetween, fromDateString } from '@/core/dates';
+import type { Renewal } from '@/core/renewal';
 import type { CatalogEpisode, MediaType, TitleState } from '@/core/types';
 
 /** Where the library lives, for copy like "Your library stays on this iPhone." */
@@ -33,6 +34,22 @@ export function formatAirDay(e: Pick<CatalogEpisode, 'airDate' | 'airStamp'>, to
   const day = airDay(e);
   if (!day) return null;
   return e.airStamp ? `${formatDay(day, today)} at ${formatAirTime(e.airStamp)}` : formatDay(day, today);
+}
+
+/** "Season 2 confirmed, no date yet", "Season 2 premieres 12 Mar 2027" or "Ended". Null while still airing. */
+export function renewalLabel(r: Renewal): string | null {
+  switch (r.kind) {
+    case 'airing':
+      return null;
+    case 'confirmed':
+      return r.date ? `Season ${r.season} premieres ${formatDate(r.date)}` : `Season ${r.season} confirmed, no date yet`;
+    case 'awaiting':
+      return 'No word on another season yet';
+    case 'ended':
+      return 'Ended';
+    case 'canceled':
+      return 'Canceled';
+  }
 }
 
 export function formatTime(hour: number, minute: number): string {
