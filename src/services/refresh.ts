@@ -9,6 +9,8 @@ import { mapLimit, tmdb } from '@/tmdb/client';
 import { RELEASE_TYPE, type TmdbMovieDetails, type TmdbTvDetails } from '@/tmdb/types';
 import { tvmaze } from '@/tvmaze/client';
 
+import { currentRenewal } from './renewal';
+
 /** Cached TMDB data older than this is fetched again. */
 const MAX_AGE_HOURS = 12;
 
@@ -55,7 +57,9 @@ export async function refreshShow(db: SQLiteDatabase, tmdbId: number): Promise<T
     })),
   );
   const cached = await getShow(db, tmdbId);
-  const { tvmazeId, episodes } = await withAirTimes(db, details, fromTmdb, cached?.tvmazeId ?? null);
+  const withTimes = await withAirTimes(db, details, fromTmdb, cached?.tvmazeId ?? null);
+  const { episodes } = withTimes;
+  const { tvmazeId, renewal } = await currentRenewal(details, withTimes.tvmazeId, toDateString(new Date()));
 
   await saveShow(
     db,
@@ -68,6 +72,7 @@ export async function refreshShow(db: SQLiteDatabase, tmdbId: number): Promise<T
       overview: details.overview || null,
       genres: details.genres.map((g) => g.name),
       tvmazeId,
+      renewal,
       refreshedAt: nowIso(),
     },
     episodes,

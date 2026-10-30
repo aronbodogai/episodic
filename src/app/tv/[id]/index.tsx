@@ -13,7 +13,7 @@ import type { CatalogEpisode } from '@/core/types';
 import { getEpisodes, getShow } from '@/data/cache';
 import { getTitle, watchedSet } from '@/data/library';
 import { useLibraryActions } from '@/hooks/use-library-actions';
-import { tvmazeRenewal, tmdbRenewalInput } from '@/services/renewal';
+import { needsTvmazeRenewal, tmdbRenewalInput, tvmazeRenewal } from '@/services/renewal';
 import { useAppState, useLibraryQuery } from '@/state/app-state';
 import { tmdb } from '@/tmdb/client';
 import type { TmdbTvDetails } from '@/tmdb/types';
@@ -55,13 +55,13 @@ export default function ShowScreen() {
   // and skips shows that are airing or over, where TMDB alone is enough.
   const fromTmdb = details ? tmdbRenewalInput(details) : null;
   const knownTvmazeId = data ? (data.show?.tvmazeId ?? null) : undefined;
-  const askTvmaze = !!fromTmdb && !fromTmdb.airingNow && fromTmdb.tmdbStatus !== 'Ended' && fromTmdb.tmdbStatus !== 'Canceled';
+  const askTvmaze = !!fromTmdb && needsTvmazeRenewal(fromTmdb);
   const [fromTvmaze, setFromTvmaze] = useState<RenewalInput['tvmaze']>(null);
   useEffect(() => {
     if (!details || !askTvmaze || knownTvmazeId === undefined) return;
     let cancelled = false;
     tvmazeRenewal(details, knownTvmazeId).then((r) => {
-      if (!cancelled) setFromTvmaze(r);
+      if (!cancelled) setFromTvmaze(r.renewal);
     });
     return () => {
       cancelled = true;

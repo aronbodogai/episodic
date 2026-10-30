@@ -1,4 +1,4 @@
-import type { RenewalInput } from '@/core/renewal';
+import { renewalStatus, type Renewal, type RenewalInput } from '@/core/renewal';
 import type { TmdbTvDetails } from '@/tmdb/types';
 import { tvmaze } from '@/tvmaze/client';
 
@@ -16,15 +16,34 @@ export function tmdbRenewalInput(details: TmdbTvDetails): Omit<RenewalInput, 'tv
 
 /**
  * TVmaze's status and seasons for the show, which often list a renewal TMDB hasn't picked up.
- * `knownId` is the TVmaze ID cached for air times, which saves the lookup. Null when TVmaze
- * doesn't have the show or can't be reached: the status then comes from TMDB alone.
+ * `knownId` is the TVmaze ID cached for air times, which saves the lookup. `renewal` is null when
+ * TVmaze doesn't have the show or can't be reached: the status then comes from TMDB alone.
  */
-export async function tvmazeRenewal(details: TmdbTvDetails, knownId: number | null): Promise<RenewalInput['tvmaze']> {
+export async function tvmazeRenewal(
+  details: TmdbTvDetails,
+  knownId: number | null,
+): Promise<{ tvmazeId: number | null; renewal: RenewalInput['tvmaze'] }> {
   try {
-    const id = knownId ?? (await tvmaze.lookupShow({ tvdb: details.external_ids?.tvdb_id, imdb: details.external_ids?.imdb_id }));
-    return id === null ? null : await tvmaze.renewal(id);
+    const tvmazeId = knownId ?? (await tvmaze.lookupShow({ tvdb: details.external_ids?.tvdb_id, imdb: details.external_ids?.imdb_id }));
+    return { tvmazeId, renewal: tvmazeId === null ? null : await tvmaze.renewal(tvmazeId) };
   } catch (e) {
     if (__DEV__) console.warn(`Renewal for TMDB ${details.id} failed`, e);
-    return null;
+    return { tvmazeId: knownId, renewal: null };
   }
+}
+
+/** Shows that are airing, ended or canceled don't need TVmaze to say what comes next. */
+export function needsTvmazeRenewal(input: Omit<RenewalInput, 'tvmaze'>): boolean {
+  return !input.airingNow && input.tmdbStatus !== 'Ended' && input.tmdbStatus !== 'Canceled';
+}
+
+/** The show's renewal status for the cache, plus its TVmaze ID when this call found it. */
+export async function currentRenewal(
+  details: TmdbTvDetails,
+  knownId: number | null,
+  today: string,
+): Promise<{ tvmazeId: number | null; renewal: Renewal }> {
+  const fromTmdb = tmdbRenewalInput(details);
+  const { tvmazeId, renewal } = needsTvmazeRenewal(fromTmdb) ? await tvmazeRenewal(details, knownId) : { tvmazeId: knownId, renewal: null };
+  return { tvmazeId, renewal: renewalStatus({ ...fromTmdb, tvmaze: renewal }, today) };
 }

@@ -8,7 +8,7 @@ import { Platform } from 'react-native';
  */
 
 export const DATABASE_NAME = 'episodic.db';
-const DATABASE_VERSION = 4;
+const DATABASE_VERSION = 5;
 
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -131,6 +131,16 @@ ALTER TABLE episode_cache ADD COLUMN air_stamp TEXT;
 UPDATE show_cache SET refreshed_at = '';
 `);
     version = 4;
+  }
+
+  if (version === 4) {
+    // Whether the next season is confirmed (src/core/renewal.ts), for the Upcoming tab. The cache is
+    // marked stale so the next refresh works it out.
+    await db.execAsync(`
+ALTER TABLE show_cache ADD COLUMN renewal TEXT;
+UPDATE show_cache SET refreshed_at = '';
+`);
+    version = 5;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
