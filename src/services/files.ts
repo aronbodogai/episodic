@@ -39,7 +39,9 @@ export async function calendarItems(db: SQLiteDatabase): Promise<CalendarItem[]>
   return [
     ...episodes.map((e) => ({
       uid: `ep-${e.showId}-${e.season}-${e.episode}`,
-      date: e.airDate!,
+      date: e.day,
+      start: e.airStamp ?? undefined,
+      minutes: e.runtime ?? undefined,
       title: `${e.showName} ${formatEpisodeCode(e.season, e.episode)}`,
       description: e.name ?? undefined,
     })),

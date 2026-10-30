@@ -1,12 +1,14 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
-import { formatDay, formatDate, stateLabel } from '@/components/format';
+import { formatAirTime, formatDay, formatDate, stateLabel } from '@/components/format';
 import { goBack } from '@/components/nav';
 import { chooseState, confirmReminders, PlexRow, Providers, TitleHeader } from '@/components/title-parts';
 import { Button, Group, Notice, ProgressBar, Row, Screen, Section, ToggleRow, Txt } from '@/components/ui';
-import { toDateString, yearOf } from '@/core/dates';
+import { airDay } from '@/core/airtime';
+import { normalizeDate, toDateString, yearOf } from '@/core/dates';
 import { formatEpisodeCode, seasonProgress, type SeasonProgress } from '@/core/progress';
+import type { CatalogEpisode } from '@/core/types';
 import { getEpisodes, getShow } from '@/data/cache';
 import { getTitle, watchedSet } from '@/data/library';
 import { useLibraryActions } from '@/hooks/use-library-actions';
@@ -14,10 +16,13 @@ import { useAppState, useLibraryQuery } from '@/state/app-state';
 import { tmdb } from '@/tmdb/client';
 import type { TmdbTvDetails } from '@/tmdb/types';
 
-/** "today", "tomorrow" or "on Wed, Oct 14". */
-function airsOn(date: string, today: string): string {
-  const day = formatDay(date, today);
-  return day === 'Today' || day === 'Tomorrow' ? day.toLowerCase() : `on ${day}`;
+/** "today", "tomorrow at 03:00" or "on Wed, Oct 14". */
+function airsOn(e: Pick<CatalogEpisode, 'airDate' | 'airStamp'>, today: string): string | null {
+  const day = airDay(e);
+  if (!day) return null;
+  const when = formatDay(day, today);
+  const relative = when === 'Today' || when === 'Tomorrow' ? when.toLowerCase() : `on ${when}`;
+  return e.airStamp ? `${relative} at ${formatAirTime(e.airStamp)}` : relative;
 }
 
 export default function ShowScreen() {
@@ -50,6 +55,16 @@ export default function ShowScreen() {
   const genres = details?.genres.map((g) => g.name) ?? data?.show?.genres ?? [];
   const status = details?.status ?? data?.show?.status ?? null;
   const next = details?.next_episode_to_air ?? null;
+  // The cached copy of the next episode has its TVmaze air time, when there is one.
+  const nextAirs = next
+    ? airsOn(
+        data?.episodes.find((e) => e.season === next.season_number && e.episode === next.episode_number) ?? {
+          airDate: normalizeDate(next.air_date),
+          airStamp: null,
+        },
+        today,
+      )
+    : null;
 
   const seasons: SeasonProgress[] =
     data && data.episodes.length > 0
@@ -91,7 +106,7 @@ export default function ShowScreen() {
         name={name}
         posterPath={details?.poster_path ?? tracked?.posterPath}
         meta={[year, genres.slice(0, 2).join(', '), details ? `${details.number_of_seasons} seasons` : null].filter(Boolean).join(' · ')}
-        status={next?.air_date ? `${formatEpisodeCode(next.season_number, next.episode_number)} airs ${airsOn(next.air_date, today)}` : status}
+        status={next && nextAirs ? `${formatEpisodeCode(next.season_number, next.episode_number)} airs ${nextAirs}` : status}
       />
 
       {tracked ? (

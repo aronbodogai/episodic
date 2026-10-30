@@ -1,5 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { airDay, compareAir } from '@/core/airtime';
+import { addDays } from '@/core/dates';
 import type { CatalogEpisode } from '@/core/types';
 
 import { inTransaction } from './db';
@@ -12,6 +14,8 @@ export interface ShowSummary {
   backdropPath: string | null;
   overview: string | null;
   genres: string[];
+  /** The show on TVmaze, for air times. Null until it's found there. */
+  tvmazeId: number | null;
   refreshedAt: string;
 }
 
@@ -36,6 +40,7 @@ type ShowRow = {
   backdrop_path: string | null;
   overview: string | null;
   genres: string | null;
+  tvmaze_id: number | null;
   refreshed_at: string;
 };
 
@@ -45,6 +50,7 @@ type EpisodeRow = {
   episode: number;
   name: string | null;
   air_date: string | null;
+  air_stamp: string | null;
   episode_type: string | null;
   runtime: number | null;
 };
@@ -68,6 +74,7 @@ const toEpisode = (r: EpisodeRow): CatalogEpisode => ({
   episode: r.episode,
   name: r.name,
   airDate: r.air_date,
+  airStamp: r.air_stamp,
   episodeType: r.episode_type,
   runtime: r.runtime,
 });
@@ -75,8 +82,8 @@ const toEpisode = (r: EpisodeRow): CatalogEpisode => ({
 export async function saveShow(db: SQLiteDatabase, show: ShowSummary, episodes: readonly CatalogEpisode[]): Promise<void> {
   await inTransaction(db, async (txn) => {
     await txn.runAsync(
-      `INSERT OR REPLACE INTO show_cache (tmdb_id, status, next_air_date, season_count, backdrop_path, overview, genres, refreshed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT OR REPLACE INTO show_cache (tmdb_id, status, next_air_date, season_count, backdrop_path, overview, genres, tvmaze_id, refreshed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       show.tmdbId,
       show.status,
       show.nextAirDate,
@@ -84,15 +91,16 @@ export async function saveShow(db: SQLiteDatabase, show: ShowSummary, episodes: 
       show.backdropPath,
       show.overview,
       JSON.stringify(show.genres),
+      show.tvmazeId,
       show.refreshedAt,
     );
     await txn.runAsync('DELETE FROM episode_cache WHERE show_id = ?', show.tmdbId);
     const stmt = await txn.prepareAsync(
-      'INSERT INTO episode_cache (show_id, season, episode, name, air_date, episode_type, runtime) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO episode_cache (show_id, season, episode, name, air_date, air_stamp, episode_type, runtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     );
     try {
       for (const e of episodes) {
-        await stmt.executeAsync([show.tmdbId, e.season, e.episode, e.name, e.airDate, e.episodeType, e.runtime]);
+        await stmt.executeAsync([show.tmdbId, e.season, e.episode, e.name, e.airDate, e.airStamp, e.episodeType, e.runtime]);
       }
     } finally {
       await stmt.finalizeAsync();
@@ -111,6 +119,7 @@ export async function getShow(db: SQLiteDatabase, tmdbId: number): Promise<ShowS
     backdropPath: r.backdrop_path,
     overview: r.overview,
     genres: r.genres ? (JSON.parse(r.genres) as string[]) : [],
+    tvmazeId: r.tvmaze_id,
     refreshedAt: r.refreshed_at,
   };
 }
@@ -136,13 +145,16 @@ export async function allEpisodes(db: SQLiteDatabase): Promise<Map<number, Catal
 }
 
 export interface UpcomingEpisode extends CatalogEpisode {
+  /** The local date it airs on (`airDay`). */
+  day: string;
   showName: string;
   posterPath: string | null;
   remind: boolean;
 }
 
-/** Dated episodes of shows being watched or planned, from `from` to `to` inclusive. */
+/** Dated episodes of shows being watched or planned airing locally from `from` to `to` inclusive, in airing order. */
 export async function upcomingEpisodes(db: SQLiteDatabase, from: string, to: string): Promise<UpcomingEpisode[]> {
+  // An air time moves an episode at most a day from TMDB's date, so look a day further each way.
   const rows = await db.getAllAsync<EpisodeRow & { show_name: string; poster_path: string | null; remind: number }>(
     `SELECT e.*, t.name AS show_name, t.poster_path, t.remind
      FROM episode_cache e
@@ -150,10 +162,20 @@ export async function upcomingEpisodes(db: SQLiteDatabase, from: string, to: str
      WHERE t.deleted = 0 AND t.state IN ('watching', 'planned') AND e.season > 0
        AND e.air_date >= ? AND e.air_date <= ?
      ORDER BY e.air_date, t.name, e.season, e.episode`,
-    from,
-    to,
+    addDays(from, -1),
+    addDays(to, 1),
   );
-  return rows.map((r) => ({ ...toEpisode(r), showName: r.show_name, posterPath: r.poster_path, remind: r.remind === 1 }));
+  const out: UpcomingEpisode[] = [];
+  for (const r of rows) {
+    const e = toEpisode(r);
+    const day = airDay(e);
+    if (day && day >= from && day <= to) {
+      out.push({ ...e, day, showName: r.show_name, posterPath: r.poster_path, remind: r.remind === 1 });
+    }
+  }
+  return out.sort(
+    (a, b) => compareAir(a, b) || a.showName.localeCompare(b.showName) || a.season - b.season || a.episode - b.episode,
+  );
 }
 
 export async function saveMovie(db: SQLiteDatabase, m: MovieSummary): Promise<void> {

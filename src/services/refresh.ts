@@ -1,31 +1,61 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { normalizeDate, yearOf } from '@/core/dates';
+import { carryAirStamps, matchAirStamps, needsAirTimes } from '@/core/airtime';
+import { normalizeDate, toDateString, yearOf } from '@/core/dates';
 import type { CatalogEpisode } from '@/core/types';
-import { saveMovie, saveShow, staleTitles } from '@/data/cache';
+import { getEpisodes, getShow, saveMovie, saveShow, staleTitles } from '@/data/cache';
 import { nowIso, refreshTitleMetadata } from '@/data/library';
 import { mapLimit, tmdb } from '@/tmdb/client';
 import { RELEASE_TYPE, type TmdbMovieDetails, type TmdbTvDetails } from '@/tmdb/types';
+import { tvmaze } from '@/tvmaze/client';
 
 /** Cached TMDB data older than this is fetched again. */
 const MAX_AGE_HOURS = 12;
+
+/**
+ * Adds TVmaze air times to a show that has episodes airing around now. Never fails the refresh:
+ * when TVmaze can't be reached, episodes keep the times cached before.
+ */
+async function withAirTimes(
+  db: SQLiteDatabase,
+  details: TmdbTvDetails,
+  episodes: CatalogEpisode[],
+  knownId: number | null,
+): Promise<{ tvmazeId: number | null; episodes: CatalogEpisode[] }> {
+  if (!needsAirTimes(episodes, toDateString(new Date()))) return { tvmazeId: knownId, episodes };
+  try {
+    const tvmazeId =
+      knownId ?? (await tvmaze.lookupShow({ tvdb: details.external_ids?.tvdb_id, imdb: details.external_ids?.imdb_id }));
+    if (tvmazeId === null) return { tvmazeId, episodes };
+    const list = await tvmaze.episodes(tvmazeId);
+    // Gone from TVmaze (shows are sometimes merged): look it up again next time.
+    if (list === null) return { tvmazeId: null, episodes };
+    return { tvmazeId, episodes: matchAirStamps(episodes, list) };
+  } catch (e) {
+    if (__DEV__) console.warn(`Air times for TMDB ${details.id} failed`, e);
+    return { tvmazeId: knownId, episodes: carryAirStamps(episodes, await getEpisodes(db, details.id)) };
+  }
+}
 
 export async function refreshShow(db: SQLiteDatabase, tmdbId: number): Promise<TmdbTvDetails> {
   const details = await tmdb.tvDetails(tmdbId);
   const seasonNumbers = details.seasons.map((s) => s.season_number);
   const seasons = seasonNumbers.length > 0 ? await tmdb.tvWithSeasons(tmdbId, seasonNumbers) : [];
 
-  const episodes: CatalogEpisode[] = seasons.flatMap((s) =>
+  const fromTmdb: CatalogEpisode[] = seasons.flatMap((s) =>
     (s.episodes ?? []).map((e) => ({
       showId: tmdbId,
       season: e.season_number,
       episode: e.episode_number,
       name: e.name || null,
       airDate: normalizeDate(e.air_date),
+      airStamp: null,
       episodeType: e.episode_type ?? null,
       runtime: e.runtime ?? null,
     })),
   );
+  const cached = await getShow(db, tmdbId);
+  const { tvmazeId, episodes } = await withAirTimes(db, details, fromTmdb, cached?.tvmazeId ?? null);
 
   await saveShow(
     db,
@@ -37,6 +67,7 @@ export async function refreshShow(db: SQLiteDatabase, tmdbId: number): Promise<T
       backdropPath: details.backdrop_path,
       overview: details.overview || null,
       genres: details.genres.map((g) => g.name),
+      tvmazeId,
       refreshedAt: nowIso(),
     },
     episodes,

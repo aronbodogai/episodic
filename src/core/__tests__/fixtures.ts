@@ -37,6 +37,13 @@ export function ep(
   airDate: string | null,
   episodeType: string | null = 'standard',
   runtime: number | null = null,
+  airStamp: string | null = null,
 ): CatalogEpisode {
-  return { showId: 1, season, episode, name: `E${episode}`, airDate, episodeType, runtime };
+  return { showId: 1, season, episode, name: `E${episode}`, airDate, airStamp, episodeType, runtime };
+}
+
+/** An ISO timestamp for a local date and time, so tests read the same in every time zone. */
+export function localStamp(date: string, hour: number, minute = 0): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(y, m - 1, d, hour, minute).toISOString();
 }

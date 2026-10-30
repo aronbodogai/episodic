@@ -1,3 +1,4 @@
+import { airDay, compareAir } from './airtime';
 import type { CatalogEpisode } from './types';
 
 /** Key for a watched mark within one show. */
@@ -14,8 +15,10 @@ export function regularEpisodes(episodes: readonly CatalogEpisode[]): CatalogEpi
   return episodes.filter((e) => e.season > 0).sort(byOrder);
 }
 
+/** Aired on or before `today` on the local calendar: by its air time where known, else by TMDB's date. */
 export function isAired(e: CatalogEpisode, today: string): boolean {
-  return e.airDate !== null && e.airDate <= today;
+  const day = airDay(e);
+  return day !== null && day <= today;
 }
 
 export interface ShowProgress {
@@ -50,8 +53,11 @@ export function showProgress(
 
   const upcoming =
     regular
-      .filter((e) => e.airDate !== null && e.airDate > today)
-      .sort((a, b) => (a.airDate! < b.airDate! ? -1 : a.airDate! > b.airDate! ? 1 : byOrder(a, b)))[0] ?? null;
+      .filter((e) => {
+        const day = airDay(e);
+        return day !== null && day > today;
+      })
+      .sort((a, b) => compareAir(a, b) || byOrder(a, b))[0] ?? null;
 
   return {
     next,
@@ -78,15 +84,16 @@ export function seasonProgress(
 ): SeasonProgress[] {
   const bySeason = new Map<number, SeasonProgress>();
   for (const e of [...episodes].sort(byOrder)) {
+    const day = airDay(e);
     let s = bySeason.get(e.season);
     if (!s) {
-      s = { season: e.season, total: 0, aired: 0, watched: 0, firstAirDate: e.airDate };
+      s = { season: e.season, total: 0, aired: 0, watched: 0, firstAirDate: day };
       bySeason.set(e.season, s);
     }
     s.total += 1;
     if (isAired(e, today)) s.aired += 1;
     if (watched.has(seKey(e.season, e.episode))) s.watched += 1;
-    if (e.airDate && (!s.firstAirDate || e.airDate < s.firstAirDate)) s.firstAirDate = e.airDate;
+    if (day && (!s.firstAirDate || day < s.firstAirDate)) s.firstAirDate = day;
   }
   // Specials go last, the way most apps list them.
   return [...bySeason.values()].sort((a, b) => (a.season === 0 ? 1 : b.season === 0 ? -1 : a.season - b.season));

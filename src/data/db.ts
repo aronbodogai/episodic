@@ -8,7 +8,7 @@ import { Platform } from 'react-native';
  */
 
 export const DATABASE_NAME = 'episodic.db';
-const DATABASE_VERSION = 3;
+const DATABASE_VERSION = 4;
 
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -120,6 +120,17 @@ UPDATE show_cache SET refreshed_at = '';
 UPDATE movie_cache SET refreshed_at = '';
 `);
     version = 3;
+  }
+
+  if (version === 3) {
+    // Exact air times from TVmaze (src/tvmaze/client.ts): the show's TVmaze ID, so it's looked up once,
+    // and each episode's air time. The cache is marked stale so the next refresh fetches them.
+    await db.execAsync(`
+ALTER TABLE show_cache ADD COLUMN tvmaze_id INTEGER;
+ALTER TABLE episode_cache ADD COLUMN air_stamp TEXT;
+UPDATE show_cache SET refreshed_at = '';
+`);
+    version = 4;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

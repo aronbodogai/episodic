@@ -53,6 +53,11 @@ export interface CatalogEpisode {
   episode: number;
   name: string | null;
   airDate: string | null;
+  /**
+   * When the episode airs, as a UTC ISO timestamp from TVmaze, if TVmaze knows the time.
+   * Use `airDay` (core/airtime.ts) for the local date rather than `airDate`.
+   */
+  airStamp: string | null;
   /** TMDB `episode_type`, for example "standard", "mid_season" or "finale". */
   episodeType: string | null;
   /** Minutes, when TMDB knows it. */

@@ -2,7 +2,7 @@
 
 Track shows and movies, get a morning digest when new episodes and releases land, and keep your library on your own devices.
 
-An app for iPhone, iPad and Android, plus a web version, built with Expo SDK 57 (React Native, TypeScript, Expo Router). Show and movie data comes from [TMDB](https://www.themoviedb.org).
+An app for iPhone, iPad and Android, plus a web version, built with Expo SDK 57 (React Native, TypeScript, Expo Router). Show and movie data comes from [TMDB](https://www.themoviedb.org), and episode air times from [TVmaze](https://www.tvmaze.com).
 
 ## How it fits together
 
@@ -11,6 +11,7 @@ An app for iPhone, iPad and Android, plus a web version, built with Expo SDK 57 
 | App | `src/` | Everything for the Free plan: library, reminders, nearby sync, import and export |
 | Library | SQLite on the device | Tracked titles and watched episodes. Never leaves the device on the Free plan |
 | TMDB | Called straight from the app | Search, show and movie pages, movie collections and franchises (add a whole series at once; franchises are TMDB keywords, so they span shows and movies), air dates, release dates, streaming services |
+| TVmaze | Called straight from the app | Exact episode air times, so episodes land on the right local day (see Air times) |
 | Reminders | Local notifications | One digest per day, planned on the device from cached air dates |
 | Nearby sync | `expo-nearby-connections` | iPhone and iPad sync over Bluetooth or peer-to-peer Wi-Fi (Apple Multipeer Connectivity) |
 | Feedback | `worker/` (Cloudflare Worker) | Turns in-app reports into GitHub issues, serves a rotatable TMDB token, and revokes Sign in with Apple when an account is deleted |
@@ -76,6 +77,16 @@ New seasons and shows that ended or were cancelled, sent by the push server (`wo
 - Browsers that allow notifications link themselves to the account after each sync (`linkAlerts` in `src/services/reminders.web.ts`, `public.register_push_target`), and unlink when someone signs out. Settings → Notifications has the two switches (`public.alert_settings`).
 - The Worker calls those functions with the public key and a secret, `ALERT_JOB_KEY`, whose SHA-256 is in `private.server_keys`. To change it, put a new secret on the Worker and update the hash.
 - `TMDB_READ_TOKEN` is also a Worker secret, the same token as in `.env`.
+
+### Air times
+
+TMDB only has each episode's date in the original network's time zone, with no time, so a US evening episode would show up a day early in Europe. TVmaze knows the time: each episode's `airstamp` is the moment it airs.
+
+- During the regular refresh (`src/services/refresh.ts`), shows with episodes dated from two days ago on look themselves up on TVmaze by TheTVDB ID, then IMDb ID (TVmaze can't look up TMDB IDs), and fetch the episode list. The TVmaze ID is cached in `show_cache.tvmaze_id`, so later refreshes cost one call. Ended shows and finished seasons cost none.
+- An episode takes TVmaze's time only when TVmaze lists the same season and number on the same date, so shows the two number differently keep TMDB's dates. Streaming releases usually have no time on TVmaze (their `airstamp` is a noon UTC placeholder) and keep TMDB's dates too. The times are stored in `episode_cache.air_stamp` (`src/core/airtime.ts`).
+- Everywhere the app decides which day an episode airs or whether it has aired (Up next, Upcoming, the show and season pages, Time Machine, reminders, the .ics export and calendar feed), it uses the time's local date, and TMDB's date when there's no time (`airDay`). Upcoming and the show and season pages show the local time, and calendars get timed events.
+- TVmaze allows at least 20 calls every 10 seconds per IP address. `src/tvmaze/client.ts` keeps every call under that (`src/core/rate-limit.ts`, counting a lookup's redirect as a second call) and backs off on 429. If TVmaze can't be reached, episodes keep the times cached before.
+- `connect-src` in `public/_headers` allows `https://api.tvmaze.com` for the web app.
 
 ### TV Time import
 
@@ -242,7 +253,7 @@ npm run deploy:app
 
 - Windows 768 px and wider get a desktop layout: the tabs move into a sidebar (`src/components/app-tabs.web.tsx`), and pages stay centered at up to 800 px, which also suits iPad. SF Symbols only exist on Apple platforms, so the web draws its icons with Ionicons (`src/components/icon.web.tsx`).
 - The build bakes in the `EXPO_PUBLIC_` values: from `.env` on this machine, from the Worker's build variables in Cloudflare. `npm run build:web:release` refuses to build without the ones the web app needs, or with a TMDB token that TMDB rejects (`scripts/check-web-env.mjs`). Anyone can read them in the page source, including the TMDB token.
-- SQLite runs in the browser and needs SharedArrayBuffer, which needs the two Cross-Origin headers in `public/_headers`. The Content-Security-Policy there allows TMDB and the Supabase project: update it if either changes, and add the Worker's address once `EXPO_PUBLIC_API_URL` is set.
+- SQLite runs in the browser and needs SharedArrayBuffer, which needs the two Cross-Origin headers in `public/_headers`. The Content-Security-Policy there allows TMDB, TVmaze and the Supabase project: update it if one of them changes, and add the Worker's address once `EXPO_PUBLIC_API_URL` is set.
 - Sign-in comes back to `https://app.episodic.aroncreates.com/auth/callback`, which is one of Supabase's redirect URLs.
 - Checked in Chromium. Safari hasn't been tried yet.
 
@@ -427,11 +438,12 @@ What the web build can't cover: nearby sync, notifications, Sign in with Apple, 
 
 ## Not built yet
 
-- Plus: in-app purchase, server alerts for announcements, calendar feed.
-- Exact episode air times (TVmaze). TMDB only has dates, so a US evening episode can appear a day early in Europe.
+- Plus: in-app purchase.
 - Shake to report a bug, and a home screen widget.
 - Plex sign in. Plex is built (Settings → Plex and Play on Plex on title pages) but hidden unless `EXPO_PUBLIC_PLEX=1`, because connecting a Plex account doesn't work yet. Start from the `fix/plex-csp` branch (pull request 15): it lets the web app reach plex.tv and `*.plex.direct` and follows Seerr's sign in flow.
 
 ## Data sources
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability is provided by JustWatch.
+
+Episode air times come from the [TVmaze API](https://www.tvmaze.com/api), licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The About screen credits TVmaze and links to it, and so does the website footer. Calendar exports and the calendar feed carry TVmaze's times, so their calendar description credits TVmaze too.

@@ -81,7 +81,7 @@ export interface TmdbTvDetails {
   next_episode_to_air: TmdbEpisode | null;
   last_episode_to_air: TmdbEpisode | null;
   seasons: TmdbSeason[];
-  external_ids?: { imdb_id: string | null };
+  external_ids?: { imdb_id: string | null; tvdb_id?: number | null };
   'watch/providers'?: TmdbWatchProviders;
   [season: `season/${number}`]: TmdbSeason | undefined;
 }

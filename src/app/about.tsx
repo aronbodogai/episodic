@@ -21,9 +21,17 @@ export default function AboutScreen() {
         <Image source={require('@/assets/images/tmdb.svg')} style={styles.tmdb} contentFit="contain" accessibilityLabel="TMDB" />
         <Txt>This product uses the TMDB API but is not endorsed or certified by TMDB.</Txt>
         <Txt color="textSecondary">Streaming availability is provided by JustWatch.</Txt>
+        {/* TVmaze's data is CC BY-SA 4.0, which asks for credit and a link back. */}
+        <Txt color="textSecondary">Episode air times are from TVmaze, licensed under CC BY-SA 4.0.</Txt>
         <Group>
           <Row title="The Movie Database (TMDB)" onPress={() => WebBrowser.openBrowserAsync('https://www.themoviedb.org')} chevron />
           <Row title="JustWatch" onPress={() => WebBrowser.openBrowserAsync('https://www.justwatch.com')} chevron />
+          <Row title="TVmaze" onPress={() => WebBrowser.openBrowserAsync('https://www.tvmaze.com')} chevron />
+          <Row
+            title="CC BY-SA 4.0 license"
+            onPress={() => WebBrowser.openBrowserAsync('https://creativecommons.org/licenses/by-sa/4.0/')}
+            chevron
+          />
         </Group>
       </Section>
       <Section>
