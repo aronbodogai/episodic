@@ -1,4 +1,4 @@
-import { renewalStatus, type RenewalInput } from '../renewal';
+import { announcedSeasons, renewalStatus, type RenewalInput } from '../renewal';
 
 const today = '2026-10-30';
 
@@ -74,5 +74,29 @@ describe('renewalStatus', () => {
       season: 1,
       date: null,
     });
+  });
+});
+
+describe('announcedSeasons', () => {
+  it('lists every season past the last one that aired, once, with the earliest date either source has', () => {
+    const tmdbSeasons = [
+      { number: 6, airDate: '2025-02-01' },
+      { number: 7, airDate: '2027-02-01' },
+    ];
+    const tvmaze = {
+      status: 'Running',
+      seasons: [
+        { number: 8, airDate: null },
+        { number: 7, airDate: '2027-01-15' },
+      ],
+    };
+    expect(announcedSeasons(show({ lastAiredSeason: 6, tmdbSeasons, tvmaze }), today)).toEqual([
+      { number: 7, airDate: '2027-01-15' },
+      { number: 8, airDate: null },
+    ]);
+  });
+
+  it('is empty when nothing past the last season is listed', () => {
+    expect(announcedSeasons(show(), today)).toEqual([]);
   });
 });

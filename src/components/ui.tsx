@@ -240,6 +240,7 @@ export function Button({
   small,
   disabled,
   loading,
+  tint,
   style,
 }: {
   title: string;
@@ -248,11 +249,13 @@ export function Button({
   small?: boolean;
   disabled?: boolean;
   loading?: boolean;
+  /** The outline and label of a secondary or plain button, in place of the theme's tint, as over an image. */
+  tint?: string;
   style?: StyleProp<ViewStyle>;
 }) {
   const theme = useTheme();
   const filled = variant === 'primary';
-  const color = filled ? theme.onTint : variant === 'danger' ? theme.danger : theme.tint;
+  const color = filled ? theme.onTint : variant === 'danger' ? theme.danger : (tint ?? theme.tint);
   return (
     <Pressable
       onPress={onPress}
@@ -262,7 +265,7 @@ export function Button({
         styles.button,
         small && styles.buttonSmall,
         filled && { backgroundColor: theme.tint },
-        variant === 'secondary' && { borderWidth: 1.5, borderColor: theme.tint },
+        variant === 'secondary' && { borderWidth: 1.5, borderColor: color },
         variant === 'danger' && { borderWidth: 1.5, borderColor: theme.danger },
         (pressed || disabled) && { opacity: disabled ? 0.4 : 0.7 },
         style,
@@ -322,11 +325,12 @@ export function Poster({ path, width = 46, title }: { path: string | null | unde
   );
 }
 
-export function ProgressBar({ value }: { value: number }) {
+/** `trackColor` replaces the theme's for a bar over an image. */
+export function ProgressBar({ value, trackColor }: { value: number; trackColor?: string }) {
   const theme = useTheme();
   const pct = Math.max(0, Math.min(1, value)) * 100;
   return (
-    <View style={[styles.bar, { backgroundColor: theme.backgroundSelected }]}>
+    <View style={[styles.bar, { backgroundColor: trackColor ?? theme.backgroundSelected }]}>
       <View style={{ width: `${pct}%`, height: '100%', backgroundColor: theme.tint }} />
     </View>
   );

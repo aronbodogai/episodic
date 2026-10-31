@@ -71,3 +71,6 @@ export const Spacing = {
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
+/** From this width, title pages use two columns under a backdrop, as in a desktop browser or on an iPad in landscape. */
+export const WideLayoutFrom = 960;
+export const WideContentWidth = 1200;
