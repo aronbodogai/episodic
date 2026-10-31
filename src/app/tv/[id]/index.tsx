@@ -1,22 +1,39 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { formatAirTime, formatDay, formatDate, renewalLabel, stateLabel } from '@/components/format';
+import { formatAirTime, formatDay, formatDate, plural, renewalLabel, stateLabel } from '@/components/format';
 import { goBack } from '@/components/nav';
-import { chooseState, confirmReminders, PlexRow, Providers, TitleHeader } from '@/components/title-parts';
-import { Button, Group, Notice, ProgressBar, Row, Screen, Section, ToggleRow, Txt } from '@/components/ui';
+import {
+  chooseState,
+  confirmReminders,
+  PlexRow,
+  Providers,
+  TitleColumns,
+  TitleHeader,
+  TitleHero,
+  wideTitleScreen,
+} from '@/components/title-parts';
+import { Button, Group, Icon, Notice, ProgressBar, Row, Screen, Section, ToggleRow, Txt } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { airDay } from '@/core/airtime';
 import { normalizeDate, toDateString, yearOf } from '@/core/dates';
-import { formatEpisodeCode, seasonProgress, type SeasonProgress } from '@/core/progress';
-import { renewalStatus, type RenewalInput } from '@/core/renewal';
+import { compareSeasons, formatEpisodeCode, seasonProgress, type SeasonProgress } from '@/core/progress';
+import { announcedSeasons, renewalStatus, type RenewalInput } from '@/core/renewal';
 import type { CatalogEpisode } from '@/core/types';
 import { getEpisodes, getShow } from '@/data/cache';
 import { getTitle, watchedSet } from '@/data/library';
 import { useLibraryActions } from '@/hooks/use-library-actions';
+import { useTheme } from '@/hooks/use-theme';
+import { useWideLayout } from '@/hooks/use-wide-layout';
+import { PLEX_ENABLED } from '@/services/config';
 import { needsTvmazeRenewal, tmdbRenewalInput, tvmazeRenewal } from '@/services/renewal';
 import { useAppState, useLibraryQuery } from '@/state/app-state';
 import { tmdb } from '@/tmdb/client';
 import type { TmdbTvDetails } from '@/tmdb/types';
+
+/** Season cards per row on wide windows. */
+const SEASON_COLUMNS = 3;
 
 /** "today", "tomorrow at 03:00" or "on Wed, Oct 14". */
 function airsOn(e: Pick<CatalogEpisode, 'airDate' | 'airStamp'>, today: string): string | null {
@@ -27,11 +44,34 @@ function airsOn(e: Pick<CatalogEpisode, 'airDate' | 'airStamp'>, today: string):
   return e.airStamp ? `${relative} at ${formatAirTime(e.airStamp)}` : relative;
 }
 
+/** Hasn't started: nothing aired and no date in the past. Listed, but there's nothing to open yet. */
+function isUpcoming(s: SeasonProgress, today: string): boolean {
+  return s.season > 0 && s.aired === 0 && (!s.firstAirDate || s.firstAirDate > today);
+}
+
+function seasonName(s: SeasonProgress): string {
+  return s.season === 0 ? 'Specials' : `Season ${s.season}`;
+}
+
+/** "10 episodes · 2024". */
+function seasonSummary(s: SeasonProgress): string {
+  return [plural(s.total, 'episode'), yearOf(s.firstAirDate)].filter(Boolean).join(' · ');
+}
+
+/** What's said under a season's name, when its watched count doesn't say enough. */
+function seasonNote(s: SeasonProgress, today: string): string | undefined {
+  if (s.season === 0) return `${s.total} episodes · not counted`;
+  if (s.aired > 0) return undefined;
+  if (!s.firstAirDate) return s.total > 0 ? 'Not dated yet' : 'Confirmed, no date yet';
+  return s.firstAirDate > today ? `Starts ${formatDate(s.firstAirDate)}` : seasonSummary(s);
+}
+
 export default function ShowScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const tmdbId = Number(id);
   const { settings } = useAppState();
   const actions = useLibraryActions();
+  const wide = useWideLayout();
   const today = toDateString(new Date());
   const [details, setDetails] = useState<TmdbTvDetails | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +107,8 @@ export default function ShowScreen() {
       cancelled = true;
     };
   }, [details, askTvmaze, knownTvmazeId]);
-  const renewal = fromTmdb ? renewalLabel(renewalStatus({ ...fromTmdb, tvmaze: fromTvmaze }, today)) : null;
+  const renewalInput = fromTmdb ? { ...fromTmdb, tvmaze: fromTvmaze } : null;
+  const renewal = renewalInput ? renewalLabel(renewalStatus(renewalInput, today)) : null;
 
   const tracked = data?.title ?? null;
   const name = details?.name ?? tracked?.name ?? '';
@@ -86,7 +127,7 @@ export default function ShowScreen() {
       )
     : null;
 
-  const seasons: SeasonProgress[] =
+  const listed: SeasonProgress[] =
     data && data.episodes.length > 0
       ? seasonProgress(data.episodes, data.watched, today)
       : (details?.seasons ?? []).map((s) => ({
@@ -96,6 +137,16 @@ export default function ShowScreen() {
           watched: 0,
           firstAirDate: s.air_date,
         }));
+  // A confirmed season often has no episodes listed yet, so it's added from the announcement.
+  const seasons = [
+    ...listed,
+    ...(renewalInput ? announcedSeasons(renewalInput, today) : [])
+      .filter((a) => !listed.some((s) => s.season === a.number))
+      .map((a) => ({ season: a.number, total: 0, aired: 0, watched: 0, firstAirDate: a.airDate })),
+  ].sort(compareSeasons);
+  const regular = seasons.filter((s) => s.season > 0);
+  const watchedCount = regular.reduce((n, s) => n + s.watched, 0);
+  const airedCount = regular.reduce((n, s) => n + s.aired, 0);
 
   async function track() {
     setBusy(true);
@@ -118,41 +169,112 @@ export default function ShowScreen() {
     await actions.update('tv', tmdbId, { remind: value });
   }
 
+  const openSeason = (s: SeasonProgress) => router.push(`/tv/${tmdbId}/season/${s.season}`);
+  const meta = [year, genres.slice(0, 2).join(', '), details ? plural(details.number_of_seasons, 'season') : null].filter(Boolean).join(' · ');
+  const statusLine = next && nextAirs ? `${formatEpisodeCode(next.season_number, next.episode_number)} airs ${nextAirs}` : (renewal ?? status);
+  const errorNotice = error && !data?.title ? <Notice text={error} tone="error" /> : null;
+
+  const statusRow = tracked ? (
+    <Row
+      title="Status"
+      value={stateLabel(tracked.state, 'tv')}
+      chevron
+      onPress={() =>
+        chooseState(
+          'tv',
+          tracked.state,
+          (state) => actions.update('tv', tmdbId, { state }),
+          () => {
+            actions.remove('tv', tmdbId);
+            goBack('/');
+          },
+        )
+      }
+    />
+  ) : null;
+  const remindRow = tracked ? (
+    <ToggleRow
+      title="Remind me"
+      subtitle={`In the ${String(settings.digestHour).padStart(2, '0')}:${String(settings.digestMinute).padStart(2, '0')} digest when episodes air`}
+      value={tracked.remind}
+      onValueChange={setRemind}
+    />
+  ) : null;
+  const whereToWatch = (
+    <Section title={`Where to watch · ${settings.region}`}>
+      <Providers providers={details?.['watch/providers']?.results[settings.region]?.flatrate ?? []} />
+    </Section>
+  );
+
+  if (wide) {
+    const facts = [
+      { label: 'Network', value: details?.networks?.[0]?.name },
+      { label: 'First aired', value: details?.first_air_date ? formatDate(details.first_air_date) : null },
+      { label: 'Episodes', value: details?.number_of_episodes ? String(details.number_of_episodes) : null },
+      { label: 'Status', value: status },
+    ].filter((f): f is { label: string; value: string } => !!f.value);
+    return (
+      <Screen contentStyle={wideTitleScreen}>
+        <Stack.Screen options={{ title: name }} />
+        {errorNotice}
+        <TitleHero
+          name={name}
+          posterPath={details?.poster_path ?? tracked?.posterPath}
+          backdropPath={details?.backdrop_path}
+          meta={meta}
+          status={statusLine}
+          overview={details?.overview}
+          progress={
+            tracked && airedCount > 0
+              ? { value: watchedCount / airedCount, label: `${watchedCount} of ${plural(airedCount, 'episode')} watched` }
+              : undefined
+          }
+          actions={tracked ? [] : [{ title: 'Track this show', onPress: track, loading: busy, disabled: !name }]}
+        />
+        <TitleColumns
+          main={
+            seasons.length > 0 ? (
+              <Section title="Seasons">
+                <SeasonGrid seasons={seasons} today={today} onOpen={openSeason} />
+              </Section>
+            ) : null
+          }
+          side={
+            <>
+              {tracked || PLEX_ENABLED ? (
+                <Group>
+                  {statusRow}
+                  {remindRow}
+                  {PLEX_ENABLED ? <PlexRow kind="tv" tmdbId={tmdbId} /> : null}
+                </Group>
+              ) : null}
+              {whereToWatch}
+              {facts.length > 0 ? (
+                <Section title="Details">
+                  <Group>
+                    {facts.map((f) => (
+                      <Row key={f.label} title={f.label} value={f.value} />
+                    ))}
+                  </Group>
+                </Section>
+              ) : null}
+            </>
+          }
+        />
+      </Screen>
+    );
+  }
+
   return (
     <Screen>
       <Stack.Screen options={{ title: name }} />
-      {error && !data?.title ? <Notice text={error} tone="error" /> : null}
-      <TitleHeader
-        name={name}
-        posterPath={details?.poster_path ?? tracked?.posterPath}
-        meta={[year, genres.slice(0, 2).join(', '), details ? `${details.number_of_seasons} seasons` : null].filter(Boolean).join(' · ')}
-        status={next && nextAirs ? `${formatEpisodeCode(next.season_number, next.episode_number)} airs ${nextAirs}` : (renewal ?? status)}
-      />
+      {errorNotice}
+      <TitleHeader name={name} posterPath={details?.poster_path ?? tracked?.posterPath} meta={meta} status={statusLine} />
 
       {tracked ? (
         <Group>
-          <Row
-            title="Status"
-            value={stateLabel(tracked.state, 'tv')}
-            chevron
-            onPress={() =>
-              chooseState(
-                'tv',
-                tracked.state,
-                (state) => actions.update('tv', tmdbId, { state }),
-                () => {
-                  actions.remove('tv', tmdbId);
-                  goBack('/');
-                },
-              )
-            }
-          />
-          <ToggleRow
-            title="Remind me"
-            subtitle={`In the ${String(settings.digestHour).padStart(2, '0')}:${String(settings.digestMinute).padStart(2, '0')} digest when episodes air`}
-            value={tracked.remind}
-            onValueChange={setRemind}
-          />
+          {statusRow}
+          {remindRow}
         </Group>
       ) : (
         <Button title="Track this show" onPress={track} loading={busy} disabled={!name} />
@@ -164,44 +286,106 @@ export default function ShowScreen() {
 
       {details?.overview ? <Txt color="textSecondary">{details.overview}</Txt> : null}
 
-      <Section title={`Where to watch · ${settings.region}`}>
-        <Providers providers={details?.['watch/providers']?.results[settings.region]?.flatrate ?? []} />
-      </Section>
+      {whereToWatch}
 
       {seasons.length > 0 ? (
         <Section title="Seasons">
           <Group>
-            {seasons.map((s) => (
-              <Row
-                key={s.season}
-                onPress={() => router.push(`/tv/${tmdbId}/season/${s.season}`)}
-                chevron
-                title={s.season === 0 ? 'Specials' : `Season ${s.season}`}
-                subtitle={
-                  s.season === 0
-                    ? `${s.total} episodes · not counted`
-                    : s.aired > 0
-                      ? undefined
-                      : s.firstAirDate
-                        ? s.firstAirDate > today
-                          ? `Starts ${formatDate(s.firstAirDate)}`
-                          : `${s.total} episodes`
-                        : 'Not dated yet'
-                }
-                value={s.aired > 0 && s.season !== 0 ? `${s.watched}/${s.aired}` : undefined}
-              />
-            ))}
+            {seasons.map((s) => {
+              const upcoming = isUpcoming(s, today);
+              return (
+                <Row
+                  key={s.season}
+                  onPress={upcoming ? undefined : () => openSeason(s)}
+                  chevron={!upcoming}
+                  disabled={upcoming}
+                  title={seasonName(s)}
+                  subtitle={seasonNote(s, today)}
+                  value={s.aired > 0 && s.season !== 0 ? `${s.watched}/${s.aired}` : undefined}
+                />
+              );
+            })}
           </Group>
-          {tracked && seasons.some((s) => s.aired > 0) ? (
-            <ProgressBar
-              value={
-                seasons.filter((s) => s.season > 0).reduce((n, s) => n + s.watched, 0) /
-                Math.max(1, seasons.filter((s) => s.season > 0).reduce((n, s) => n + s.aired, 0))
-              }
-            />
-          ) : null}
+          {tracked && airedCount > 0 ? <ProgressBar value={watchedCount / airedCount} /> : null}
         </Section>
       ) : null}
     </Screen>
   );
 }
+
+/** Seasons as cards, each with its own progress. Upcoming ones are greyed out and can't be opened. */
+function SeasonGrid({
+  seasons,
+  today,
+  onOpen,
+}: {
+  seasons: SeasonProgress[];
+  today: string;
+  onOpen: (s: SeasonProgress) => void;
+}) {
+  const theme = useTheme();
+  const rows = Array.from({ length: Math.ceil(seasons.length / SEASON_COLUMNS) }, (_, i) =>
+    seasons.slice(i * SEASON_COLUMNS, (i + 1) * SEASON_COLUMNS),
+  );
+  return (
+    <View style={styles.grid}>
+      {rows.map((row) => (
+        <View key={row[0].season} style={styles.gridRow}>
+          {row.map((s) => {
+            const upcoming = isUpcoming(s, today);
+            const body = (
+              <>
+                <View style={styles.cardTitle}>
+                  <Txt variant="headline" numberOfLines={1} style={{ flex: 1 }}>
+                    {seasonName(s)}
+                  </Txt>
+                  {upcoming ? null : <Icon name="chevron.right" size={13} color="textSecondary" />}
+                </View>
+                <Txt variant="footnote" color="textSecondary" numberOfLines={2}>
+                  {seasonNote(s, today) ?? seasonSummary(s)}
+                </Txt>
+                {s.aired > 0 && s.season !== 0 ? (
+                  <View style={styles.cardProgress}>
+                    <ProgressBar value={s.watched / s.aired} />
+                    <Txt variant="footnote" color="textSecondary">
+                      {s.watched === s.aired ? `All ${s.aired} watched` : `${s.watched} of ${s.aired} watched`}
+                    </Txt>
+                  </View>
+                ) : null}
+              </>
+            );
+            return upcoming ? (
+              <View
+                key={s.season}
+                style={[styles.card, styles.upcomingCard, { backgroundColor: theme.backgroundElement, borderColor: theme.line }]}>
+                {body}
+              </View>
+            ) : (
+              <Pressable
+                key={s.season}
+                onPress={() => onOpen(s)}
+                role="button"
+                style={({ pressed }) => [styles.card, { backgroundColor: theme.backgroundElement }, pressed && { opacity: 0.6 }]}>
+                {body}
+              </Pressable>
+            );
+          })}
+          {/* Empty cells keep the last row's cards the same width as the rest. */}
+          {Array.from({ length: SEASON_COLUMNS - row.length }, (_, i) => (
+            <View key={`empty-${i}`} style={styles.gridFiller} />
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: { gap: 12 },
+  gridRow: { flexDirection: 'row', gap: 12 },
+  gridFiller: { flex: 1 },
+  card: { flex: 1, minWidth: 0, borderRadius: 14, padding: Spacing.three, gap: Spacing.one },
+  upcomingCard: { opacity: 0.55, borderWidth: 1, borderStyle: 'dashed' },
+  cardTitle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  cardProgress: { gap: 6, marginTop: 'auto', paddingTop: Spacing.two },
+});

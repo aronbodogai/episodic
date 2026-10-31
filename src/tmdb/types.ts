@@ -74,6 +74,8 @@ export interface TmdbTvDetails {
   first_air_date: string | null;
   status: string;
   number_of_seasons: number;
+  number_of_episodes?: number;
+  networks?: { id: number; name: string }[];
   poster_path: string | null;
   backdrop_path: string | null;
   overview: string;

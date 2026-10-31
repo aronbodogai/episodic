@@ -95,8 +95,12 @@ export function seasonProgress(
     if (watched.has(seKey(e.season, e.episode))) s.watched += 1;
     if (day && (!s.firstAirDate || day < s.firstAirDate)) s.firstAirDate = day;
   }
-  // Specials go last, the way most apps list them.
-  return [...bySeason.values()].sort((a, b) => (a.season === 0 ? 1 : b.season === 0 ? -1 : a.season - b.season));
+  return [...bySeason.values()].sort(compareSeasons);
+}
+
+/** Seasons in order, with specials last, the way most apps list them. */
+export function compareSeasons(a: { season: number }, b: { season: number }): number {
+  return Number(a.season === 0) - Number(b.season === 0) || a.season - b.season;
 }
 
 /** Every regular episode up to and including the target, for "mark watched up to here". */

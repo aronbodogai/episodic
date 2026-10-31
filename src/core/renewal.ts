@@ -35,20 +35,28 @@ export type Renewal =
   | { kind: 'ended' }
   | { kind: 'canceled' };
 
+/**
+ * The seasons announced past the last one that aired, in order, each once. A season's date is
+ * whichever source has one: they rarely disagree, and the earlier one is safer to show.
+ */
+export function announcedSeasons(input: RenewalInput, today: string): AnnouncedSeason[] {
+  const last = input.lastAiredSeason ?? 0;
+  const dates = new Map<number, string | null>();
+  for (const s of [...input.tmdbSeasons, ...(input.tvmaze?.seasons ?? [])]) {
+    if (s.number <= last || (s.airDate !== null && s.airDate < today)) continue;
+    const known = dates.get(s.number) ?? null;
+    dates.set(s.number, known === null || (s.airDate !== null && s.airDate < known) ? s.airDate : known);
+  }
+  return [...dates].map(([number, airDate]) => ({ number, airDate })).sort((a, b) => a.number - b.number);
+}
+
 export function renewalStatus(input: RenewalInput, today: string): Renewal {
   if (input.airingNow) return { kind: 'airing' };
 
-  const last = input.lastAiredSeason ?? 0;
-  const announced = [...input.tmdbSeasons, ...(input.tvmaze?.seasons ?? [])].filter(
-    (s) => s.number > last && (s.airDate === null || s.airDate >= today),
-  );
-  if (announced.length > 0) {
-    const season = Math.min(...announced.map((s) => s.number));
-    // Whichever source has a date for it: they rarely disagree, and the earlier one is safer to show.
-    const dates = announced.filter((s) => s.number === season && s.airDate !== null).map((s) => s.airDate as string);
-    return { kind: 'confirmed', season, date: dates.length > 0 ? dates.sort()[0] : null };
-  }
+  const [next] = announcedSeasons(input, today);
+  if (next) return { kind: 'confirmed', season: next.number, date: next.airDate };
 
+  const last = input.lastAiredSeason ?? 0;
   if (input.tmdbStatus === 'Canceled') return { kind: 'canceled' };
   // TVmaze often marks a finished show ended before TMDB does.
   if (input.tmdbStatus === 'Ended' || input.tvmaze?.status === 'Ended') return { kind: 'ended' };
