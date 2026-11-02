@@ -41,6 +41,8 @@ interface Cursors {
 
 export interface SyncStatus {
   syncing: boolean;
+  /** Something changed here and a round will start shortly. */
+  pending: boolean;
   lastSyncedAt: string | null;
   error: string | null;
 }
@@ -59,7 +61,7 @@ function loadCursors(): Cursors | null {
   }
 }
 
-let status: SyncStatus = { syncing: false, lastSyncedAt: loadCursors()?.lastSyncedAt ?? null, error: null };
+let status: SyncStatus = { syncing: false, pending: false, lastSyncedAt: loadCursors()?.lastSyncedAt ?? null, error: null };
 const listeners = new Set<() => void>();
 
 function setStatus(patch: Partial<SyncStatus>): void {
@@ -74,6 +76,11 @@ export function syncStatus(): SyncStatus {
 export function subscribeSyncStatus(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
+}
+
+/** Shows a round as on its way while the change that starts it waits for more. */
+export function markSyncPending(): void {
+  if (!status.pending) setStatus({ pending: true });
 }
 
 /** Whether this account had Plus the last time the app asked. */
@@ -95,7 +102,7 @@ export function forgetCloudSync(): void {
   kv.remove(STATE_KEY);
   kv.remove(PLUS_KEY);
   forgetCalendar();
-  setStatus({ syncing: false, lastSyncedAt: null, error: null });
+  setStatus({ syncing: false, pending: false, lastSyncedAt: null, error: null });
 }
 
 class NotPlus extends Error {
@@ -177,10 +184,11 @@ let again = false;
 export function syncNow(db: SQLiteDatabase, account: Account, onChanged: () => void): Promise<SyncResult> {
   if (running) {
     again = true;
+    setStatus({ pending: false });
     return running;
   }
   running = (async () => {
-    setStatus({ syncing: true });
+    setStatus({ syncing: true, pending: false });
     const total: SyncResult = { pushed: 0, received: 0 };
     try {
       do {

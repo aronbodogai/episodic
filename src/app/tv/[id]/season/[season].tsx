@@ -1,8 +1,10 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 
 import { formatAirTime, formatDate } from '@/components/format';
 import { showMenu } from '@/components/menu';
+import { SyncIndicator } from '@/components/sync-indicator';
 import { Button, CheckCircle, EmptyState, Group, Notice, Pill, Row, Screen, Txt } from '@/components/ui';
 import { airDay } from '@/core/airtime';
 import { normalizeDate, toDateString, yearOf } from '@/core/dates';
@@ -97,15 +99,19 @@ export default function SeasonScreen() {
       <Stack.Screen
         options={{
           title: season === 0 ? 'Specials' : `Season ${season}`,
-          headerRight: () =>
-            aired.length > 0 ? (
-              <Button
-                small
-                variant="plain"
-                title={allAiredWatched ? 'Unmark all' : 'Mark all watched'}
-                onPress={() => mark(aired, !allAiredWatched)}
-              />
-            ) : null,
+          headerRight: () => (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              {aired.length > 0 ? (
+                <Button
+                  small
+                  variant="plain"
+                  title={allAiredWatched ? 'Unmark all' : 'Mark all watched'}
+                  onPress={() => mark(aired, !allAiredWatched)}
+                />
+              ) : null}
+              <SyncIndicator inHeader />
+            </View>
+          ),
         }}
       />
       {error ? <Notice text={error} tone="error" /> : null}

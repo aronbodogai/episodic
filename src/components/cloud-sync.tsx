@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 import { AppState } from 'react-native';
 
 import { publishCalendar } from '@/services/calendar';
-import { isNotPlus, syncNow } from '@/services/cloud-sync';
+import { isNotPlus, markSyncPending, syncNow } from '@/services/cloud-sync';
 import { linkAlerts } from '@/services/reminders';
 import { useAppState } from '@/state/app-state';
 
@@ -52,6 +52,7 @@ export function CloudSync() {
 
   useEffect(() => {
     if (!active || libraryVersion === syncedVersion.current) return;
+    markSyncPending();
     const timer = setTimeout(sync, DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [active, libraryVersion]);

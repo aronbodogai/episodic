@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useSyncExternalStore } from 'react';
-import { ActivityIndicator, Pressable } from 'react-native';
+import { ActivityIndicator, Platform, Pressable } from 'react-native';
 
 import { formatDay, formatTime } from '@/components/format';
 import { Icon } from '@/components/icon';
@@ -10,7 +10,7 @@ import { subscribeSyncStatus, syncStatus, type SyncStatus } from '@/services/clo
 import { useAppState } from '@/state/app-state';
 
 export function describeSync(status: SyncStatus): string {
-  if (status.syncing) return 'Syncing…';
+  if (status.syncing || status.pending) return 'Syncing…';
   if (status.error) return `Couldn't sync, trying again soon. ${status.error}`;
   if (!status.lastSyncedAt) return 'Not synced yet.';
   const at = new Date(status.lastSyncedAt);
@@ -19,8 +19,11 @@ export function describeSync(status: SyncStatus): string {
   return `Up to date. Synced ${day === 'Today' ? '' : `${day} `}at ${formatTime(at.getHours(), at.getMinutes())}.`;
 }
 
-/** A cloud in the corner of each tab while cloud sync is on: spinning, synced, or failing. Opens the sync screen. */
-export function SyncIndicator() {
+/**
+ * A cloud in the corner of each tab and title page while cloud sync is on: spinning from the
+ * moment something changes until it reaches the account, then synced or failing. Opens the sync screen.
+ */
+export function SyncIndicator({ inHeader = false }: { inHeader?: boolean }) {
   const theme = useTheme();
   const { account, plus } = useAppState();
   const status = useSyncExternalStore(subscribeSyncStatus, syncStatus);
@@ -32,8 +35,8 @@ export function SyncIndicator() {
       accessibilityRole="button"
       accessibilityLabel={`Cloud sync. ${describeSync(status)}`}
       hitSlop={8}
-      style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}>
-      {status.syncing ? (
+      style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center', marginRight: inHeader && Platform.OS === 'web' ? 16 : 0 }}>
+      {status.syncing || status.pending ? (
         <ActivityIndicator size="small" color={theme.textSecondary} />
       ) : status.error ? (
         <Icon name="exclamationmark.icloud" size={22} color="danger" />
