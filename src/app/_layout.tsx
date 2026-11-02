@@ -15,6 +15,7 @@ import { CloudSync } from '@/components/cloud-sync';
 import { DatabaseGate } from '@/components/database-gate';
 import { DatabaseInUse, isDatabaseInUse, isStorageUnavailable, NoStorage } from '@/components/database-in-use';
 import { MenuHost } from '@/components/menu';
+import { SyncIndicator } from '@/components/sync-indicator';
 import { Colors } from '@/constants/theme';
 import { DATABASE_NAME, migrateDb } from '@/data/db';
 import { PLEX_ENABLED, PLUS_ENABLED } from '@/services/config';
@@ -23,6 +24,9 @@ import { AppStateProvider } from '@/state/app-state';
 
 SplashScreen.preventAutoHideAsync();
 configureNotificationHandler();
+
+/** Title pages are where most changes happen, so their header shows when those changes sync. */
+const syncHeader = () => <SyncIndicator inHeader />;
 
 /**
  * Catches what DatabaseGate can't prevent: this page got the lock, so whatever still holds the
@@ -55,11 +59,11 @@ export default function RootLayout() {
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />
               <Stack.Screen name="onboarding" options={{ title: 'Pick shows' }} />
-              <Stack.Screen name="tv/[id]/index" options={{ title: '' }} />
-              <Stack.Screen name="tv/[id]/season/[season]" options={{ title: 'Season' }} />
-              <Stack.Screen name="movie/[id]" options={{ title: '' }} />
-              <Stack.Screen name="collection/[id]" options={{ title: '' }} />
-              <Stack.Screen name="franchise/[id]" options={{ title: '' }} />
+              <Stack.Screen name="tv/[id]/index" options={{ title: '', headerRight: syncHeader }} />
+              <Stack.Screen name="tv/[id]/season/[season]" options={{ title: 'Season', headerRight: syncHeader }} />
+              <Stack.Screen name="movie/[id]" options={{ title: '', headerRight: syncHeader }} />
+              <Stack.Screen name="collection/[id]" options={{ title: '', headerRight: syncHeader }} />
+              <Stack.Screen name="franchise/[id]" options={{ title: '', headerRight: syncHeader }} />
               <Stack.Screen name="sync/index" options={{ title: 'Sync' }} />
               <Stack.Screen name="sync/nearby" options={{ title: 'Nearby sync' }} />
               <Stack.Protected guard={PLUS_ENABLED}>
