@@ -21,6 +21,12 @@ import { PLEX_ENABLED, PLUS_ENABLED } from '@/services/config';
 import { configureNotificationHandler } from '@/services/reminders';
 import { AppStateProvider } from '@/state/app-state';
 
+/**
+ * Keeps the tabs under any screen opened directly (a refreshed or shared web URL), so it still
+ * has a back button.
+ */
+export const unstable_settings = { anchor: '(tabs)' };
+
 SplashScreen.preventAutoHideAsync();
 configureNotificationHandler();
 
