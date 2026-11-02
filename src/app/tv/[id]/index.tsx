@@ -220,7 +220,7 @@ export default function ShowScreen() {
   ) : null;
   const whereToWatch = (
     <Section title={`Where to watch · ${settings.region}`}>
-      <Providers providers={details?.['watch/providers']?.results[settings.region]?.flatrate ?? []} />
+      <Providers type="tv" tmdbId={tmdbId} region={settings.region} watch={details?.['watch/providers']?.results[settings.region]} />
     </Section>
   );
 

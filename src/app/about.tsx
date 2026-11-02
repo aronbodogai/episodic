@@ -20,7 +20,7 @@ export default function AboutScreen() {
         {/* TMDB's terms ask for their logo, smaller than the app's own. Keep the file as TMDB supplies it. */}
         <Image source={require('@/assets/images/tmdb.svg')} style={styles.tmdb} contentFit="contain" accessibilityLabel="TMDB" />
         <Txt>This product uses the TMDB API but is not endorsed or certified by TMDB.</Txt>
-        <Txt color="textSecondary">Streaming availability is provided by JustWatch.</Txt>
+        <Txt color="textSecondary">Streaming availability is provided by JustWatch. Links to streaming services use IDs from Wikidata.</Txt>
         {/* TVmaze's data is CC BY-SA 4.0, which asks for credit and a link back. */}
         <Txt color="textSecondary">Episode air times are from TVmaze, licensed under CC BY-SA 4.0.</Txt>
         <Group>
