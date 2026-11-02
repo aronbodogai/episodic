@@ -1,4 +1,5 @@
 import { checkShows, forgetTarget, subscriptionId, type AlertDeps } from './alerts.ts';
+import { cachedHealth, configured, HealthError, healthResponse, runChecks, supabaseRpc, tmdb, type Check, type HealthReport } from './health.ts';
 import { d1ShowStates, d1Store } from './push-store.ts';
 import { fromBase64url, vapidAuthorization, vapidPublicKey } from './vapid.ts';
 
@@ -13,6 +14,7 @@ import { fromBase64url, vapidAuthorization, vapidPublicKey } from './vapid.ts';
  *   PUT    /schedule  replace one browser's reminders: { endpoint, reminders: [{ at, payload }] }
  *   DELETE /schedule  forget one browser: { endpoint }
  *   POST   /test      deliver one message right away: { endpoint, payload }
+ *   GET    /health    whether reminders and alerts can go out, for a status page (see health.ts)
  */
 
 export interface Reminder {
@@ -37,6 +39,8 @@ export interface PushStore {
   delivered(subscription: string, at: number): Promise<void>;
   /** Drops reminders due before `before` and browsers with nothing left to deliver. */
   prune(before: number): Promise<void>;
+  /** When the earliest queued reminder or alert is due, or null when the queue is empty. */
+  oldest(): Promise<number | null>;
 }
 
 interface RateLimiter {
@@ -52,6 +56,8 @@ export interface PushDeps {
   fetch: typeof fetch;
   /** Tells Supabase a browser is gone, so it stops getting Plus alerts. */
   forgetTarget?: (endpoint: string) => Promise<void>;
+  /** Answers GET /health; without it the route is a 404. */
+  health?: () => Promise<HealthReport>;
 }
 
 export const LIMITS = {
@@ -183,6 +189,9 @@ export async function handlePush(request: Request, env: PushDeps, now = Date.now
   const url = new URL(request.url);
   try {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    if (url.pathname === '/health' && env.health && (request.method === 'GET' || request.method === 'HEAD')) {
+      return healthResponse(await env.health(), request, CORS);
+    }
     if (url.pathname === '/key' && request.method === 'GET') {
       return json({ publicKey: vapidPublicKey(JSON.parse(env.VAPID_PRIVATE_KEY) as JsonWebKey) });
     }
@@ -219,7 +228,50 @@ export async function handlePush(request: Request, env: PushDeps, now = Date.now
   }
 }
 
+/** A reminder this late means the every-minute cron has stopped, or push services keep refusing. */
+export const LATE_MS = 15 * 60 * 1000;
+
+/**
+ * The database and the VAPID key are critical: without them nothing is delivered. A late queue,
+ * Supabase (which the job key must open) and TMDB only stop Plus alerts or delay delivery.
+ */
+export function pushChecks(env: { STORE: PushStore; VAPID_PRIVATE_KEY: string } & Omit<AlertDeps, 'STATES' | 'STORE'>, now = Date.now()): Record<string, Check> {
+  let oldest: Promise<number | null> | undefined;
+  const queue = () => (oldest ??= env.STORE.oldest());
+  return {
+    database: { critical: true, run: async () => void (await queue()) },
+    vapid: {
+      critical: true,
+      async run() {
+        try {
+          vapidPublicKey(JSON.parse(env.VAPID_PRIVATE_KEY) as JsonWebKey);
+        } catch {
+          throw new HealthError('key missing or invalid');
+        }
+      },
+    },
+    delivery: {
+      critical: false,
+      async run() {
+        const at = await queue().catch(() => {
+          throw new HealthError('database unavailable');
+        });
+        if (at !== null && at < now - LATE_MS) throw new HealthError(`${Math.round((now - at) / 60_000)} min behind`);
+      },
+    },
+    secrets: configured(false, { ALERT_JOB_KEY: env.ALERT_JOB_KEY, TMDB_READ_TOKEN: env.TMDB_READ_TOKEN }),
+    // Deletes nothing, since no browser has that address, but checks the job key: a 401 or 403
+    // means its hash in private.server_keys doesn't match.
+    supabase: supabaseRpc(false, env.fetch, env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, 'forget_push_target', {
+      job_key: env.ALERT_JOB_KEY,
+      target_endpoint: 'https://health.invalid/',
+    }),
+    tmdb: tmdb(false, env.fetch, 'https://api.themoviedb.org/3', env.TMDB_READ_TOKEN),
+  };
+}
+
 interface PushEnv {
+  CF_VERSION_METADATA?: WorkerVersionMetadata;
   DB: D1Database;
   VAPID_PRIVATE_KEY: string;
   VAPID_SUBJECT: string;
@@ -247,7 +299,10 @@ const deps = (env: PushEnv): PushDeps => ({
   PUSH_LIMITER: env.PUSH_LIMITER,
   fetch: (input, init) => fetch(input, init),
   forgetTarget: (endpoint) => forgetTarget(alertDeps(env), endpoint),
+  health: () => pushHealth(env),
 });
+
+const pushHealth = cachedHealth((env: PushEnv) => runChecks(pushChecks({ ...alertDeps(env), VAPID_PRIVATE_KEY: env.VAPID_PRIVATE_KEY }), env.CF_VERSION_METADATA?.id ?? null));
 
 /** The cron that checks shows for Plus alerts. The other one, every minute, delivers what's due. */
 const ALERTS_CRON = '*/10 * * * *';

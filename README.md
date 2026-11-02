@@ -376,6 +376,25 @@ cd worker && npm run typecheck && npm test
 cd site && npm test
 ```
 
+## Health checks
+
+Each Worker with code answers `GET /health` (and `HEAD`) for a status page: https://push.episodic.aroncreates.com/health, https://calendar.episodic.aroncreates.com/health, and the Feedback Worker's address once it's deployed. The code is in `worker/src/health.ts`.
+
+```json
+{ "status": "degraded", "checks": { "tmdb": { "status": "ok", "critical": true, "latencyMs": 84 }, "tvmaze": { "status": "down", "critical": false, "latencyMs": 3001, "error": "timed out after 3000 ms" } }, "version": "…", "time": "2026-11-03T09:00:00.000Z" }
+```
+
+- `ok` and `degraded` answer 200, `down` answers 503. Down means a critical check failed and the Worker can't do its main job; degraded means a feature is broken. Alert on the status code, and show `checks` on the page.
+- Checks run in parallel with a 3-second timeout each. Errors are short reasons like `answered 401`; details go to the Worker's logs as `health_check_failed`.
+- Each isolate reuses its last result for 15 seconds, so polling more often than that doesn't reach Supabase, TMDB or GitHub. Once a minute is plenty.
+- `version` is the deployed version id from the `CF_VERSION_METADATA` binding.
+
+| Worker | Critical | Non-critical |
+|---|---|---|
+| Feedback (`episodic-api`) | required secrets set, TMDB accepts the token | TVmaze, Supabase answers `calendar_feed`, GitHub repository readable, R2 screenshots bucket |
+| `episodic-push` | D1 answers, VAPID key parses | queue no more than 15 minutes behind, `ALERT_JOB_KEY` and `TMDB_READ_TOKEN` set, Supabase accepts the job key, TMDB |
+| `episodic-calendar` | Supabase answers `calendar_feed` | |
+
 ## Deploying
 
 The repository is private on GitHub (`aronbodogai/episodic`). Pushing to `main` deploys the website, the web app and both Workers through Cloudflare Workers Builds. Each one builds only when its own files change, runs its checks first, and stops without deploying if any fail. GitHub shows each build as a check on the commit.

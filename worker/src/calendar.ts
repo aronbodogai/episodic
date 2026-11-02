@@ -1,9 +1,12 @@
+import { cachedHealth, healthResponse, runChecks, supabase } from './health.ts';
+
 /**
  * Serves Plus calendar feeds at calendar.episodic.aroncreates.com/<token>.ics.
  *
  * Devices save the calendar to Supabase (public.publish_calendar). Calendar apps can't sign in,
  * so the secret token in the link is the key, and Supabase only hands out a feed while its owner
- * has Plus (public.calendar_feed). Nothing is stored here.
+ * has Plus (public.calendar_feed). Nothing is stored here. GET /health checks that Supabase
+ * answers (see health.ts).
  */
 
 export interface CalendarDeps {
@@ -11,7 +14,13 @@ export interface CalendarDeps {
   /** The project's publishable key: public, the same one the app ships with. */
   SUPABASE_PUBLISHABLE_KEY: string;
   fetch: typeof fetch;
+  CF_VERSION_METADATA?: { id: string };
 }
+
+/** Every feed comes from Supabase, so it's the one critical check. */
+export const calendarHealth = cachedHealth((env: CalendarDeps) =>
+  runChecks({ supabase: supabase(true, env.fetch, env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY) }, env.CF_VERSION_METADATA?.id ?? null),
+);
 
 const LINK = /^\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\.ics)?$/i;
 
@@ -20,6 +29,7 @@ const text = (body: string, status: number) =>
 
 export async function handleCalendar(request: Request, env: CalendarDeps): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD') return text('Method not allowed.', 405);
+  if (new URL(request.url).pathname === '/health') return healthResponse(await calendarHealth(env), request, { 'X-Robots-Tag': 'noindex' });
   const token = LINK.exec(new URL(request.url).pathname)?.[1];
   if (!token) return text('Not found.', 404);
 
@@ -54,6 +64,7 @@ export async function handleCalendar(request: Request, env: CalendarDeps): Promi
 interface CalendarEnv {
   SUPABASE_URL: string;
   SUPABASE_PUBLISHABLE_KEY: string;
+  CF_VERSION_METADATA?: WorkerVersionMetadata;
 }
 
 export default {
