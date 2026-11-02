@@ -8,7 +8,10 @@ import { useTheme } from '@/hooks/use-theme';
 const ANDROID: Partial<Record<SFSymbol, AndroidSymbol>> = {
   'bell.fill': 'notifications',
   checkmark: 'check',
+  'checkmark.icloud': 'cloud_done',
   'chevron.right': 'chevron_right',
+  'exclamationmark.icloud': 'cloud_off',
+  icloud: 'cloud',
   'square.stack': 'stacks',
 };
 

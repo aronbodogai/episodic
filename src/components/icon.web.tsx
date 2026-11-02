@@ -11,7 +11,10 @@ type IoniconName = ComponentProps<typeof Ionicons>['name'];
 const WEB_ICONS: Partial<Record<SFSymbol, IoniconName>> = {
   'bell.fill': 'notifications',
   checkmark: 'checkmark',
+  'checkmark.icloud': 'cloud-done-outline',
   'chevron.right': 'chevron-forward',
+  'exclamationmark.icloud': 'cloud-offline-outline',
+  icloud: 'cloud-outline',
   'square.stack': 'layers-outline',
 };
 
