@@ -1,13 +1,13 @@
 # Response headers for the web app on Cloudflare. Expo copies public/ into dist/ when it exports the web build.
 # The database runs SQLite in the browser, which needs SharedArrayBuffer, which needs the two Cross-Origin headers.
-# connect-src lists TMDB, TVmaze (air times), the Supabase project and the push server: change it if one of their URLs changes, and add the
+# connect-src lists TMDB, TVmaze (air times), Wikidata (streaming services' title IDs), the Supabase project and the push server: change it if one of their URLs changes, and add the
 # Worker's address once EXPO_PUBLIC_API_URL is set.
 # Cloudflare Web Analytics adds its script from static.cloudflareinsights.com to every page, and the script reports to
 # /cdn-cgi/rum on this site ('self'). The privacy policy describes it under "Visit statistics".
 /*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: credentialless
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://image.tmdb.org; connect-src 'self' https://api.themoviedb.org https://api.tvmaze.com https://mtrtdavjczenjkugkplp.supabase.co https://push.episodic.aroncreates.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://image.tmdb.org; connect-src 'self' https://api.themoviedb.org https://api.tvmaze.com https://query.wikidata.org https://mtrtdavjczenjkugkplp.supabase.co https://push.episodic.aroncreates.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
