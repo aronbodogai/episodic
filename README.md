@@ -88,6 +88,15 @@ TMDB only has each episode's date in the original network's time zone, with no t
 - TVmaze allows at least 20 calls every 10 seconds per IP address. `src/tvmaze/client.ts` keeps every call under that (`src/core/rate-limit.ts`, counting a lookup's redirect as a second call) and backs off on 429. If TVmaze can't be reached, episodes keep the times cached before.
 - `connect-src` in `public/_headers` allows `https://api.tvmaze.com` for the web app.
 
+### Streaming links
+
+TMDB's watch providers name the services but carry none of their title IDs, so the logos under Where to watch get them from Wikidata, looked up by TMDB ID (`src/wikidata/client.ts`, one query per title while the app is open).
+
+- Netflix, HBO Max, Prime Video, Disney+, Apple TV, Hulu and Peacock open the title on the service, which is the service's app on phones. Which Wikidata property and address each uses is in `src/core/watch-links.ts`.
+- Amazon's IDs on Wikidata are ASINs from the US store, so they're only used in the US.
+- Other services, and titles Wikidata has no ID for, open TMDB's watch page for the region, which links on through JustWatch.
+- `connect-src` in `public/_headers` allows `https://query.wikidata.org` for the web app.
+
 ### TV Time import
 
 TV Time's data export is a zip of about 70 CSVs. The app opens it on the device (`fflate`, decompressing only the two files it needs) and reads them in `src/core/tvtime.ts`:
