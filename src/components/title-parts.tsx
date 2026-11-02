@@ -1,17 +1,19 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Spacing, WideContentWidth } from '@/constants/theme';
 import { playUrl, unavailableReason, type PlexKind } from '@/core/plex';
 import { TITLE_STATES, type MediaType, type TitleState } from '@/core/types';
+import { directLink, wantedProperties } from '@/core/watch-links';
 import { usePlex } from '@/hooks/use-plex';
 import { useTheme } from '@/hooks/use-theme';
 import { PLEX_ENABLED } from '@/services/config';
 import { ensureNotificationPermission, reminderSupport } from '@/services/reminders';
 import { backdropUrl, logoUrl } from '@/tmdb/images';
-import type { TmdbProvider } from '@/tmdb/types';
+import type { TmdbRegionProviders } from '@/tmdb/types';
+import { wikidata } from '@/wikidata/client';
 
 import { stateLabel } from './format';
 import { showMenu } from './menu';
@@ -146,9 +148,42 @@ export function TitleColumns({ main, side }: { main: ReactNode; side: ReactNode 
 /** `Screen`'s `contentStyle` for the wide title page. */
 export const wideTitleScreen = { maxWidth: WideContentWidth, paddingHorizontal: Spacing.five, paddingTop: Spacing.four };
 
-/** Streaming services in the person's region. TMDB requires crediting JustWatch for this data. */
-export function Providers({ providers }: { providers: TmdbProvider[] }) {
+/**
+ * Streaming services in the person's region. TMDB requires crediting JustWatch for this data. A logo opens the
+ * title on that service when Wikidata knows its ID there, and TMDB's watch page for the region otherwise.
+ */
+export function Providers({
+  type,
+  tmdbId,
+  region,
+  watch,
+}: {
+  type: MediaType;
+  tmdbId: number;
+  region: string;
+  watch: TmdbRegionProviders | undefined;
+}) {
   const theme = useTheme();
+  const providers = (watch?.flatrate ?? []).slice(0, 8);
+  const properties = wantedProperties(
+    type,
+    providers.map((p) => p.provider_id),
+  ).join(',');
+  // Kept with the title it's for, so another title's IDs never show while its own load.
+  const lookupKey = `${type}:${tmdbId}:${properties}`;
+  const [found, setFound] = useState<{ key: string; ids: Record<string, string> } | null>(null);
+  const ids = found?.key === lookupKey ? found.ids : {};
+  useEffect(() => {
+    if (!properties) return;
+    let cancelled = false;
+    wikidata.streamingIds(type, tmdbId, properties.split(',')).then((result) => {
+      if (!cancelled) setFound({ key: `${type}:${tmdbId}:${properties}`, ids: result });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [type, tmdbId, properties]);
+
   if (providers.length === 0) {
     return (
       <Txt variant="footnote" color="textSecondary">
@@ -159,14 +194,27 @@ export function Providers({ providers }: { providers: TmdbProvider[] }) {
   return (
     <View style={{ gap: Spacing.two }}>
       <View style={styles.providers}>
-        {providers.slice(0, 8).map((p) => (
-          <Image
-            key={p.provider_id}
-            source={{ uri: logoUrl(p.logo_path) ?? undefined }}
-            style={[styles.logo, { backgroundColor: theme.backgroundSelected }]}
-            accessibilityLabel={p.provider_name}
-          />
-        ))}
+        {providers.map((p) => {
+          const url = directLink(type, p.provider_id, region, ids) ?? watch?.link;
+          const logo = (
+            <Image
+              source={{ uri: logoUrl(p.logo_path) ?? undefined }}
+              style={[styles.logo, { backgroundColor: theme.backgroundSelected }]}
+              accessibilityLabel={url ? undefined : p.provider_name}
+            />
+          );
+          if (!url) return <View key={p.provider_id}>{logo}</View>;
+          return (
+            <Pressable
+              key={p.provider_id}
+              accessibilityRole="link"
+              accessibilityLabel={`Watch on ${p.provider_name}`}
+              onPress={() => Linking.openURL(url).catch(() => showMenu(`Couldn't open ${p.provider_name}`))}
+              style={({ pressed }) => pressed && { opacity: 0.6 }}>
+              {logo}
+            </Pressable>
+          );
+        })}
       </View>
       <Txt variant="footnote" color="textSecondary">
         Streaming data: JustWatch

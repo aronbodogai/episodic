@@ -152,7 +152,7 @@ export default function MovieScreen() {
   );
   const whereToWatch = (
     <Section title={`Where to watch · ${settings.region}`}>
-      <Providers providers={details?.['watch/providers']?.results[settings.region]?.flatrate ?? []} />
+      <Providers type="movie" tmdbId={tmdbId} region={settings.region} watch={details?.['watch/providers']?.results[settings.region]} />
     </Section>
   );
 
