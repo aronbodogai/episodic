@@ -3,10 +3,10 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useSyncExternalStore } from 'react';
 import { Platform, View } from 'react-native';
 
-import { formatDay, formatTime, onThisDevice, plural } from '@/components/format';
+import { onThisDevice, plural } from '@/components/format';
+import { describeSync } from '@/components/sync-indicator';
 import { Badge, Button, Group, Row, Screen, Section, Txt } from '@/components/ui';
-import { toDateString } from '@/core/dates';
-import { checkPlus, isNotPlus, subscribeSyncStatus, syncNow, syncStatus, type SyncStatus } from '@/services/cloud-sync';
+import { checkPlus, isNotPlus, subscribeSyncStatus, syncNow, syncStatus } from '@/services/cloud-sync';
 import { PLUS_ENABLED } from '@/services/config';
 import { useAppState, useLibraryQuery } from '@/state/app-state';
 
@@ -17,16 +17,6 @@ function Title({ text, badge }: { text: string; badge?: string }) {
       {badge ? <Badge label={badge} filled={badge !== 'FREE'} /> : null}
     </View>
   );
-}
-
-function describeSync(status: SyncStatus): string {
-  if (status.syncing) return 'Syncing…';
-  if (status.error) return `Couldn't sync, trying again soon. ${status.error}`;
-  if (!status.lastSyncedAt) return 'Not synced yet.';
-  const at = new Date(status.lastSyncedAt);
-  const today = toDateString(new Date());
-  const day = formatDay(toDateString(at), today);
-  return `Up to date. Synced ${day === 'Today' ? '' : `${day} `}at ${formatTime(at.getHours(), at.getMinutes())}.`;
 }
 
 export default function SyncScreen() {

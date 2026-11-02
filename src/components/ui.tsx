@@ -19,6 +19,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
+import { SyncIndicator } from '@/components/sync-indicator';
 import { Fonts, MaxContentWidth, Spacing, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { posterUrl } from '@/tmdb/images';
@@ -99,6 +100,7 @@ export function Screen({
             {title}
           </Txt>
           {headerRight}
+          <SyncIndicator />
         </View>
       ) : null}
       {children}
