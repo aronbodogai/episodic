@@ -20,6 +20,7 @@ function fakeEnv(overrides: { allow?: boolean } = {}) {
         return null;
       },
       get: async () => null,
+      head: async () => null,
     },
     APPLE_CLIENT_ID: 'com.aroncreates.episodic',
     APPLE_TEAM_ID: '',

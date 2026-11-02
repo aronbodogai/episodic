@@ -43,5 +43,9 @@ export function memoryStore() {
       }
       for (const subscription of subscriptions.keys()) if (!reminders.has(subscription)) subscriptions.delete(subscription);
     },
+    async oldest() {
+      const times = [...reminders.values()].flat().map((r) => r.at);
+      return times.length > 0 ? Math.min(...times) : null;
+    },
   };
 }

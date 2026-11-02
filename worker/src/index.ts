@@ -1,11 +1,12 @@
 import { revokeWithCode, type AppleConfig } from './apple.ts';
+import { cachedHealth, configured, healthResponse, reachable, runChecks, supabase, tmdb } from './health.ts';
 import { issueBody, issueLabels, issueTitle, LIMITS, parseFeedback, statusFromIssue } from './feedback.ts';
 import { signReport, verifyReport } from './token.ts';
 
 /**
  * The app's API: turns in-app feedback into GitHub issues, hands out remote config (a rotatable
  * TMDB token), and revokes Sign in with Apple when someone deletes their account. It never
- * touches Supabase.
+ * writes to Supabase: /health only checks that the app can reach it.
  *
  * Routes:
  *   GET  /config            remote config for the app
@@ -13,6 +14,7 @@ import { signReport, verifyReport } from './token.ts';
  *   GET  /feedback/:token   status of one report
  *   GET  /s/:key            a screenshot attached to a report
  *   POST /apple/revoke      revoke Sign in with Apple, given { code } from a fresh sign-in
+ *   GET  /health            what the app depends on, for a status page (see health.ts)
  */
 
 interface RateLimiter {
@@ -22,6 +24,7 @@ interface RateLimiter {
 interface ScreenshotStore {
   put(key: string, value: ArrayBuffer | ArrayBufferView, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
   get(key: string): Promise<{ body: ReadableStream; httpMetadata?: { contentType?: string } } | null>;
+  head(key: string): Promise<unknown>;
 }
 
 /** The parts of `Env` the handlers use, so tests can pass small fakes. */
@@ -40,6 +43,11 @@ export interface Deps {
   /** Unset until Sign in with Apple is set up; /apple/revoke answers 503 without it. */
   APPLE_PRIVATE_KEY?: string;
   APPLE_LIMITER: RateLimiter;
+  /** Only for /health: the app talks to Supabase and TVmaze itself. */
+  SUPABASE_URL: string;
+  SUPABASE_PUBLISHABLE_KEY: string;
+  TVMAZE_BASE_URL: string;
+  CF_VERSION_METADATA?: { id: string };
 }
 
 const CORS = {
@@ -189,6 +197,27 @@ async function revokeApple(request: Request, env: Deps): Promise<Response> {
   return json({ error: "Couldn't reach Apple. Try again later." }, 502);
 }
 
+const fetchNow: typeof fetch = (input, init) => fetch(input, init);
+
+/**
+ * TMDB is critical: without it the app has nothing to show. Each of the others breaks one feature:
+ * feedback (GitHub, screenshots), air times (TVmaze) or Plus cloud sync (Supabase).
+ */
+export const apiHealth = cachedHealth((env: Deps) =>
+  runChecks(
+    {
+      secrets: configured(true, { GITHUB_TOKEN: env.GITHUB_TOKEN, REPORT_SECRET: env.REPORT_SECRET, TMDB_READ_TOKEN: env.TMDB_READ_TOKEN }),
+      tmdb: tmdb(true, fetchNow, env.TMDB_BASE_URL, env.TMDB_READ_TOKEN),
+      tvmaze: reachable(false, fetchNow, `${env.TVMAZE_BASE_URL}/shows/1`),
+      supabase: supabase(false, fetchNow, env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
+      // The token can read the feedback repository.
+      github: reachable(false, ((_, init) => github(env, '', init)) as typeof fetch, ''),
+      screenshots: { critical: false, run: async () => void (await env.SCREENSHOTS.head('health-check')) },
+    },
+    env.CF_VERSION_METADATA?.id ?? null,
+  ),
+);
+
 export async function handle(request: Request, env: Deps): Promise<Response> {
   const url = new URL(request.url);
   try {
@@ -196,6 +225,9 @@ export async function handle(request: Request, env: Deps): Promise<Response> {
 
     if (url.pathname === '/config' && request.method === 'GET') {
       return json({ tmdbBaseUrl: env.TMDB_BASE_URL, tmdbToken: env.TMDB_READ_TOKEN }, 200, { 'Cache-Control': 'public, max-age=3600' });
+    }
+    if (url.pathname === '/health' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return healthResponse(await apiHealth(env), request, CORS);
     }
     if (url.pathname === '/feedback' && request.method === 'POST') return await createReport(request, env, url.origin);
     if (url.pathname === '/apple/revoke' && request.method === 'POST') return await revokeApple(request, env);

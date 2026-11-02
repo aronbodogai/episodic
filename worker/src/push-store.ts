@@ -57,6 +57,10 @@ export function d1Store(db: D1Database): PushStore {
         db.prepare('DELETE FROM subscriptions WHERE id NOT IN (SELECT DISTINCT subscription FROM reminders)'),
       ]);
     },
+    async oldest() {
+      const row = await db.prepare('SELECT MIN(at) AS at FROM reminders').first<{ at: number | null }>();
+      return row?.at ?? null;
+    },
   };
 }
 
