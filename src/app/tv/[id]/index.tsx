@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { formatAirTime, formatDay, formatDate, plural, renewalLabel, stateLabel } from '@/components/format';
+import { showMenu } from '@/components/menu';
 import { goBack } from '@/components/nav';
 import {
   chooseState,
@@ -14,11 +15,11 @@ import {
   TitleHero,
   wideTitleScreen,
 } from '@/components/title-parts';
-import { Button, Group, Icon, Notice, ProgressBar, Row, Screen, Section, ToggleRow, Txt } from '@/components/ui';
+import { Button, CheckCircle, Group, Icon, Notice, ProgressBar, Row, Screen, Section, ToggleRow, Txt } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { airDay } from '@/core/airtime';
 import { normalizeDate, toDateString, yearOf } from '@/core/dates';
-import { compareSeasons, formatEpisodeCode, seasonProgress, type SeasonProgress } from '@/core/progress';
+import { compareSeasons, formatEpisodeCode, isAired, seasonProgress, seKey, type SeasonProgress } from '@/core/progress';
 import { announcedSeasons, renewalStatus, type RenewalInput } from '@/core/renewal';
 import type { CatalogEpisode } from '@/core/types';
 import { getEpisodes, getShow } from '@/data/cache';
@@ -170,6 +171,23 @@ export default function ShowScreen() {
   }
 
   const openSeason = (s: SeasonProgress) => router.push(`/tv/${tmdbId}/season/${s.season}`);
+
+  /** Whether every aired episode of the season is watched, or null when nothing has aired to mark. */
+  function seasonDone(s: SeasonProgress): boolean | null {
+    const aired = data?.episodes.filter((e) => e.season === s.season && isAired(e, today)) ?? [];
+    return aired.length > 0 ? aired.every((e) => data?.watched.has(seKey(e.season, e.episode))) : null;
+  }
+
+  /** Marks every aired episode of the season watched, or unmarks them when they all are. */
+  async function toggleSeason(s: SeasonProgress) {
+    const aired = data?.episodes.filter((e) => e.season === s.season && isAired(e, today)) ?? [];
+    try {
+      if (!tracked) await track();
+      await actions.setWatched(tmdbId, aired, !seasonDone(s));
+    } catch (e) {
+      showMenu("Couldn't update", e instanceof Error ? e.message : 'Try again.');
+    }
+  }
   const meta = [year, genres.slice(0, 2).join(', '), details ? plural(details.number_of_seasons, 'season') : null].filter(Boolean).join(' · ');
   const statusLine = next && nextAirs ? `${formatEpisodeCode(next.season_number, next.episode_number)} airs ${nextAirs}` : (renewal ?? status);
   const errorNotice = error && !data?.title ? <Notice text={error} tone="error" /> : null;
@@ -235,7 +253,7 @@ export default function ShowScreen() {
           main={
             seasons.length > 0 ? (
               <Section title="Seasons">
-                <SeasonGrid seasons={seasons} today={today} onOpen={openSeason} />
+                <SeasonGrid seasons={seasons} today={today} onOpen={openSeason} done={seasonDone} onToggle={toggleSeason} />
               </Section>
             ) : null
           }
@@ -293,9 +311,16 @@ export default function ShowScreen() {
           <Group>
             {seasons.map((s) => {
               const upcoming = isUpcoming(s, today);
+              const done = seasonDone(s);
               return (
                 <Row
                   key={s.season}
+                  interactiveLeft
+                  left={
+                    done === null ? undefined : (
+                      <CheckCircle checked={done} label={`${seasonName(s)} watched`} onPress={() => toggleSeason(s)} />
+                    )
+                  }
                   onPress={upcoming ? undefined : () => openSeason(s)}
                   chevron={!upcoming}
                   disabled={upcoming}
@@ -313,15 +338,22 @@ export default function ShowScreen() {
   );
 }
 
-/** Seasons as cards, each with its own progress. Upcoming ones are greyed out and can't be opened. */
+/**
+ * Seasons as cards, each with its own progress and a check that marks the whole season.
+ * Upcoming ones are greyed out and can't be opened.
+ */
 function SeasonGrid({
   seasons,
   today,
   onOpen,
+  done,
+  onToggle,
 }: {
   seasons: SeasonProgress[];
   today: string;
   onOpen: (s: SeasonProgress) => void;
+  done: (s: SeasonProgress) => boolean | null;
+  onToggle: (s: SeasonProgress) => void;
 }) {
   const theme = useTheme();
   const rows = Array.from({ length: Math.ceil(seasons.length / SEASON_COLUMNS) }, (_, i) =>
@@ -333,6 +365,7 @@ function SeasonGrid({
         <View key={row[0].season} style={styles.gridRow}>
           {row.map((s) => {
             const upcoming = isUpcoming(s, today);
+            const check = done(s);
             const body = (
               <>
                 <View style={styles.cardTitle}>
@@ -345,7 +378,7 @@ function SeasonGrid({
                   {seasonNote(s, today) ?? seasonSummary(s)}
                 </Txt>
                 {s.aired > 0 && s.season !== 0 ? (
-                  <View style={styles.cardProgress}>
+                  <View style={[styles.cardProgress, check !== null && styles.besideCheck]}>
                     <ProgressBar value={s.watched / s.aired} />
                     <Txt variant="footnote" color="textSecondary">
                       {s.watched === s.aired ? `All ${s.aired} watched` : `${s.watched} of ${s.aired} watched`}
@@ -357,17 +390,29 @@ function SeasonGrid({
             return upcoming ? (
               <View
                 key={s.season}
-                style={[styles.card, styles.upcomingCard, { backgroundColor: theme.backgroundElement, borderColor: theme.line }]}>
+                style={[
+                  styles.card,
+                  styles.cardMain,
+                  styles.upcomingCard,
+                  { backgroundColor: theme.backgroundElement, borderColor: theme.line },
+                ]}>
                 {body}
               </View>
             ) : (
-              <Pressable
-                key={s.season}
-                onPress={() => onOpen(s)}
-                role="button"
-                style={({ pressed }) => [styles.card, { backgroundColor: theme.backgroundElement }, pressed && { opacity: 0.6 }]}>
-                {body}
-              </Pressable>
+              // The check sits beside the card's button, not inside it, so it marks without opening the season.
+              <View key={s.season} style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+                <Pressable
+                  onPress={() => onOpen(s)}
+                  role="button"
+                  style={({ pressed }) => [styles.cardMain, pressed && { opacity: 0.6 }]}>
+                  {body}
+                </Pressable>
+                {check === null ? null : (
+                  <View style={styles.cardCheck}>
+                    <CheckCircle size={24} checked={check} label={`${seasonName(s)} watched`} onPress={() => onToggle(s)} />
+                  </View>
+                )}
+              </View>
             );
           })}
           {/* Empty cells keep the last row's cards the same width as the rest. */}
@@ -384,8 +429,11 @@ const styles = StyleSheet.create({
   grid: { gap: 12 },
   gridRow: { flexDirection: 'row', gap: 12 },
   gridFiller: { flex: 1 },
-  card: { flex: 1, minWidth: 0, borderRadius: 14, padding: Spacing.three, gap: Spacing.one },
+  card: { flex: 1, minWidth: 0, borderRadius: 14 },
+  cardMain: { flex: 1, padding: Spacing.three, gap: Spacing.one },
   upcomingCard: { opacity: 0.55, borderWidth: 1, borderStyle: 'dashed' },
   cardTitle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   cardProgress: { gap: 6, marginTop: 'auto', paddingTop: Spacing.two },
+  besideCheck: { paddingRight: 24 + Spacing.two },
+  cardCheck: { position: 'absolute', right: Spacing.three, bottom: Spacing.three },
 });
