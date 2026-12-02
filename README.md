@@ -81,14 +81,18 @@ New seasons and shows that ended or were cancelled, sent by the push server (`wo
 
 ### MCP server (AI agents)
 
-AI agents such as Claude can use Episodic through an MCP server, `episodic-mcp` (`worker/src/mcp.ts`, configured in `worker/mcp.wrangler.jsonc`), at `https://mcp.episodic.aroncreates.com/mcp`. It speaks MCP over Streamable HTTP, statelessly, with the official SDK (`@modelcontextprotocol/server`).
+AI agents such as Claude can use Episodic through an MCP server, `episodic-mcp` (sign-in and routing in `worker/src/mcp.ts`, the tools in `worker/src/mcp-tools.ts`, configured in `worker/mcp.wrangler.jsonc`), at `https://mcp.episodic.aroncreates.com/mcp`. It speaks MCP over Streamable HTTP, statelessly, with the official SDK (`@modelcontextprotocol/server`).
 
 | Tool | What it does | Needs |
 |---|---|---|
-| `search_titles` | Search TMDB for shows and movies by name, optionally by type and year | an account |
-| `get_show`, `get_season`, `get_movie` | Details, status, seasons, episodes and air dates from TMDB | an account |
-| `search_library` | The person's tracked titles, by name, type or state | Plus |
-| `get_watched_episodes` | Which episodes of a show the person watched, and when | Plus |
+| `episodic_search_titles` | Search TMDB for shows and movies by name, optionally by type and year | an account |
+| `episodic_get_show`, `episodic_get_season`, `episodic_get_movie` | Details, status, seasons, episodes and air dates from TMDB | an account |
+| `episodic_search_library` | The person's tracked titles, by name, type or state | Plus |
+| `episodic_get_watched_episodes` | Which episodes of a show the person watched, and when | Plus |
+
+- **Answers:** Markdown by default; with `response_format: "json"` the same data comes as `structuredContent` with every field. Lists page with `limit` and `offset` (TMDB search with `page`) and say where the next page starts (`has_more`, `next_offset`). No answer goes over 25,000 characters: it returns fewer items instead.
+- **Errors** tell the agent what to do next (search for the right id, wait out TMDB's rate limit, reconnect when the sign-in expired). Each upstream call stops after 10 seconds or when the agent cancels. Unexpected errors are logged and shown only as a generic message.
+- **Tests:** `worker/test/mcp.test.ts`, including a round trip through the official MCP client. `worker/evals/mcp.xml` has 10 evaluation questions for agents; they haven't been checked against live TMDB yet.
 
 - **Signing in:** agents sign in with Supabase Auth's OAuth 2.1 server (`[auth.oauth_server]` in `supabase/config.toml`). An unauthenticated request gets a 401 pointing at `/.well-known/oauth-protected-resource/mcp`, which names Supabase as the authorization server. Agents register themselves (dynamic client registration), then Supabase sends the person to `episodic.aroncreates.com/oauth/consent`. That page hands them to the web app's consent screen (`src/app/oauth/consent.tsx`), which signs them in if needed and shows the agent's name, where it returns to, and what it can read. Settings → Account → Connected apps lists approved agents and disconnects them.
 - **Every request:** the Worker accepts only tokens that carry an OAuth `client_id`, so the app's own sessions don't work here, and asks Supabase (`/auth/v1/user`) whether the token is still good. Library reads go to the Data API with the agent's own token, so row level security applies: only that person's rows, and only with Plus.
