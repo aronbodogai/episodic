@@ -5,7 +5,7 @@ description: What data Episodic and this website handle, where it goes, how long
 <div class="page">
   <article class="wrap prose">
     <h1>Privacy policy</h1>
-    <p class="updated">Last updated: 2 November 2026</p>
+    <p class="updated">Last updated: 2 December 2026</p>
     <p class="intro">Episodic is an app for iPhone and iPad that keeps track of the shows and movies you watch. It also runs in your browser at <a href="https://app.episodic.aroncreates.com">app.episodic.aroncreates.com</a>. This policy explains what data the app, its web version and this website handle, where it goes and what you can do about it.</p>
 
     <section class="summary" aria-labelledby="short">
@@ -65,6 +65,10 @@ description: What data Episodic and this website handle, where it goes, how long
     <p>With Plus you can also add your upcoming episodes and releases to a calendar app. Episodic then saves a calendar of them (titles, episode numbers and names, and dates) with your account and gives you a private link. Your calendar app downloads the calendar from that link every few hours, through our server on Cloudflare, so anyone you share the link with can see it. Make a new link from Add to calendar to stop the old one working. The calendar is deleted with your account.</p>
     <p>Plus can also alert you when a show you follow gets a new season or ends. About once a day, our push server looks up the shows in your account's library on TMDB. When something changed, it writes the alert and sends it to the browsers where you use Episodic with notifications allowed. Unlike reminders, these alerts are written by our server, so for them Episodic links each such browser to your account: its push address and the keys needed to encrypt messages for it. A browser's link is removed when you sign out there, when you delete your account, or when its push service tells us it stopped accepting messages. You can turn either alert off in Settings → Notifications.</p>
 
+    <h3 id="connected">Connected apps</h3>
+    <p>You can let an app such as an AI assistant use Episodic for you. The app asks to connect, and you sign in and approve it, by name, on an Episodic page. It can then search shows and movies through our server on Cloudflare, which looks them up on TMDB, and, with Plus, read the copy of your library in your account: what you track, with its status and rating, and which episodes you watched and when. It also learns your email address if it asks for it, and the page lists what it asked for. A connected app can't add, change or remove anything.</p>
+    <p>What the app does with what it reads is up to that app and its own privacy policy. Disconnect it any time in the app under Settings → Account → Connected apps: it's signed out right away. Deleting your account disconnects every app.</p>
+
     <h3 id="delete">Deleting your account</h3>
     <p>In the app, go to Settings, tap your account, then tap Delete account. The account and everything stored with it are deleted right away, and security logs expire within 7 days. Your library stays on your device. With Plus, the copy in your account is deleted with it. You can also email us to delete your account.</p>
     <p>If your account uses Sign in with Apple, the iPhone and iPad app asks you to confirm with Apple once more before deleting it. Our server passes the one-time code from that confirmation to Apple, which then stops sharing your Apple ID with Episodic. The server doesn't keep the code. The web version can't do this, so if you delete the account there, remove Episodic under Sign in with Apple in your Apple ID settings.</p>
@@ -99,8 +103,8 @@ description: What data Episodic and this website handle, where it goes, how long
           <tr><th scope="col">Service</th><th scope="col">What for</th><th scope="col">Where</th></tr>
         </thead>
         <tbody>
-          <tr><th scope="row">Supabase</th><td>Accounts, account emails and cloud sync</td><td>Frankfurt, Germany</td></tr>
-          <tr><th scope="row">Cloudflare</th><td>The app's server, feedback screenshots, this website, the web version and its reminders, and visit statistics for both websites</td><td>Worldwide network</td></tr>
+          <tr><th scope="row">Supabase</th><td>Accounts, account emails, cloud sync and connecting apps</td><td>Frankfurt, Germany</td></tr>
+          <tr><th scope="row">Cloudflare</th><td>The app's servers, including the one connected apps use, feedback screenshots, this website, the web version and its reminders, and visit statistics for both websites</td><td>Worldwide network</td></tr>
           <tr><th scope="row">GitHub</th><td>Storing feedback reports</td><td>United States</td></tr>
           <tr><th scope="row">Resend</th><td>Delivering account emails, such as sign-up codes and password resets</td><td>United States, sent from Ireland</td></tr>
         </tbody>

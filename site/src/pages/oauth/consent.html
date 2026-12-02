@@ -1,0 +1,24 @@
+<!--
+title: Connect an app to Episodic
+description: Approve an app that wants to read your Episodic library.
+robots: noindex
+sitemap: no
+-->
+<div class="wrap status">
+  <div class="status-card">
+    <section data-result="ready">
+      <div class="status-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg></div>
+      <h1>Opening Episodic…</h1>
+      <p>You'll choose whether to let the app read your library in the Episodic web app.</p>
+      <a class="button button-primary" data-continue href="https://app.episodic.aroncreates.com">Continue</a>
+    </section>
+
+    <section data-result="none" hidden>
+      <div class="status-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg></div>
+      <h1>Nothing to approve here</h1>
+      <p>This page opens when an app such as an AI assistant asks to connect to your Episodic account. Start again from that app.</p>
+      <a class="button button-quiet" href="/">Go to the home page</a>
+    </section>
+  </div>
+</div>
+<script type="module" src="/js/consent.js"></script>

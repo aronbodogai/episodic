@@ -90,21 +90,20 @@ export default function AccountScreen() {
         </Group>
       </Section>
 
-      {canChangePassword || showPasskeys ? (
-        <Section>
-          <Group>
-            {canChangePassword ? (
-              <Row
-                title="Change password"
-                onPress={() => router.push({ pathname: '/auth/reset', params: { email } })}
-                chevron
-                disabled={busy}
-              />
-            ) : null}
-            {showPasskeys ? <Row title="Passkeys" onPress={() => router.push('/passkeys')} chevron disabled={busy} /> : null}
-          </Group>
-        </Section>
-      ) : null}
+      <Section>
+        <Group>
+          {canChangePassword ? (
+            <Row
+              title="Change password"
+              onPress={() => router.push({ pathname: '/auth/reset', params: { email } })}
+              chevron
+              disabled={busy}
+            />
+          ) : null}
+          {showPasskeys ? <Row title="Passkeys" onPress={() => router.push('/passkeys')} chevron disabled={busy} /> : null}
+          <Row title="Connected apps" onPress={() => router.push('/connected-apps')} chevron disabled={busy} />
+        </Group>
+      </Section>
 
       <Section footer={`Your library stays ${onThisDevice} when you sign out.`}>
         <Group>

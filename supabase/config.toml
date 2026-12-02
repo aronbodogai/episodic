@@ -396,14 +396,16 @@ enabled = false
 # Obtain from https://clerk.com/setup/supabase
 # domain = "example.clerk.accounts.dev"
 
-# OAuth server configuration
+# OAuth 2.1 server (beta): AI agents sign in through it to use the MCP server (worker/src/mcp.ts).
+# Supabase sends people to the site URL plus this path, episodic.aroncreates.com/oauth/consent,
+# which hands them to the web app's consent screen (src/app/oauth/consent.tsx). Agent tokens are
+# read-only in the database (public.check_request).
 [auth.oauth_server]
-# Enable OAuth server functionality
-enabled = false
-# Path for OAuth consent flow UI
+enabled = true
 authorization_url_path = "/oauth/consent"
-# Allow dynamic client registration
-allow_dynamic_registration = false
+# MCP clients such as Claude register themselves; nothing is shared until the person approves
+# the client by name on the consent screen.
+allow_dynamic_registration = true
 
 [edge_runtime]
 enabled = true

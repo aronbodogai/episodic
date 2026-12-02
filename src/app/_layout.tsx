@@ -93,6 +93,8 @@ export default function RootLayout() {
               <Stack.Screen name="auth/callback" options={{ title: 'Sign in', headerBackVisible: false }} />
               <Stack.Screen name="account" options={{ title: 'Account' }} />
               <Stack.Screen name="passkeys" options={{ title: 'Passkeys' }} />
+              <Stack.Screen name="connected-apps" options={{ title: 'Connected apps' }} />
+              <Stack.Screen name="oauth/consent" options={{ title: 'Connect an app' }} />
             </Stack>
           </AppStateProvider>
         </SQLiteProvider>

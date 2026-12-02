@@ -20,6 +20,8 @@ const authCodes = new Map(); // code -> { email, challenge, method }
 const mail = [];
 const cloud = new Map(); // user id -> { tracked: Map, watched_episodes: Map }
 const calendars = new Map(); // user id -> { token, ics }
+const oauthDecisions = new Map(); // authorization id -> redirect URL after a decision
+const oauthGrants = new Map(); // email -> { granted_at } once approved
 const passkeys = new Map(); // credential id -> { id, email, friendly_name, created_at, last_used_at }
 const challenges = new Map(); // challenge id -> { kind, email }
 let lastStamp = 0;
@@ -421,6 +423,48 @@ const routes = {
   },
 
   'GET /_mail': () => [200, mail],
+
+  // OAuth 2.1 server, for the consent screen (src/app/oauth/consent.tsx). Every authorization id
+  // is a pending request from an MCP client named "Claude" that wants to read the library.
+  'GET /auth/v1/oauth/authorizations/:id': ({ user, params }) => {
+    if (!user) return fail(401, 'no_authorization', 'Not signed in');
+    if (oauthDecisions.has(params.id)) return [200, { redirect_url: oauthDecisions.get(params.id) }];
+    return [
+      200,
+      {
+        authorization_id: params.id,
+        redirect_uri: 'https://claude.ai/api/mcp/auth_callback',
+        client: { id: 'mock-client', name: 'Claude', uri: 'https://claude.ai', logo_uri: '' },
+        user: { id: user.id, email: user.email },
+        scope: 'openid email',
+      },
+    ];
+  },
+
+  'POST /auth/v1/oauth/authorizations/:id/consent': ({ user, params, body }) => {
+    if (!user) return fail(401, 'no_authorization', 'Not signed in');
+    const redirect =
+      body.action === 'approve'
+        ? `https://claude.ai/api/mcp/auth_callback?code=${randomBytes(8).toString('hex')}`
+        : 'https://claude.ai/api/mcp/auth_callback?error=access_denied';
+    oauthDecisions.set(params.id, redirect);
+    if (body.action === 'approve') oauthGrants.set(user.email, { granted_at: now() });
+    console.log(`[oauth] ${body.action} ${params.id}`);
+    return [200, { redirect_url: redirect }];
+  },
+
+  'GET /auth/v1/user/oauth/grants': ({ user }) => {
+    if (!user) return fail(401, 'no_authorization', 'Not signed in');
+    const grant = oauthGrants.get(user.email);
+    const client = { id: 'mock-client', name: 'Claude', uri: 'https://claude.ai', logo_uri: '' };
+    return [200, grant ? [{ client, scopes: ['openid', 'email'], granted_at: grant.granted_at }] : []];
+  },
+
+  'DELETE /auth/v1/user/oauth/grants': ({ user }) => {
+    if (!user) return fail(401, 'no_authorization', 'Not signed in');
+    oauthGrants.delete(user.email);
+    return [204, null];
+  },
 };
 
 createServer(async (req, res) => {
@@ -445,8 +489,10 @@ createServer(async (req, res) => {
   }
   const token = (req.headers.authorization ?? '').replace(/^Bearer /i, '');
   const email = accessTokens.get(token);
-  const id = /^\/auth\/v1\/passkeys\/([\w-]+)$/.exec(url.pathname)?.[1];
-  const handler = routes[`${req.method} ${url.pathname}`] ?? (id ? routes[`${req.method} /auth/v1/passkeys/:id`] : undefined);
+  const oauth = /^\/auth\/v1\/oauth\/authorizations\/([\w-]+)(\/consent)?$/.exec(url.pathname);
+  const id = oauth?.[1] ?? /^\/auth\/v1\/passkeys\/([\w-]+)$/.exec(url.pathname)?.[1];
+  const pattern = oauth ? `/auth/v1/oauth/authorizations/:id${oauth[2] ?? ''}` : '/auth/v1/passkeys/:id';
+  const handler = routes[`${req.method} ${url.pathname}`] ?? (id ? routes[`${req.method} ${pattern}`] : undefined);
   const [status, payload, type = 'application/json', headers = {}] = handler
     ? handler({ body, query: url.searchParams, token, user: email ? users.get(email) : null, params: { id } })
     : fail(404, 'not_found', `No mock for ${req.method} ${url.pathname}`);

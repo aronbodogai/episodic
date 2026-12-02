@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // The MCP server for AI agents (src/mcp.ts). Deploy with `npm run deploy:mcp`.
+  "name": "episodic-mcp",
+  "main": "src/mcp.ts",
+  "compatibility_date": "2026-10-06",
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
+  "vars": {
+    // Agents sign in with Supabase Auth's OAuth 2.1 server; library reads use their token.
+    "SUPABASE_URL": "https://mtrtdavjczenjkugkplp.supabase.co",
+    // Public: the same key the app ships with (EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY).
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_gbNBFdX27JpX7onCG0ohiA_MN03Mg8k",
+    "TMDB_BASE_URL": "https://api.themoviedb.org/3"
+  },
+  // Set with `npx wrangler secret put TMDB_READ_TOKEN --config mcp.wrangler.jsonc`: the same token
+  // as the other Workers. Never commit it.
+  "secrets": {
+    "required": ["TMDB_READ_TOKEN"]
+  },
+  // The deployed version's id, shown by /health.
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
+  "routes": [{ "pattern": "mcp.episodic.aroncreates.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

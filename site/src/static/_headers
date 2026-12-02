@@ -12,3 +12,9 @@
   ! Referrer-Policy
   Referrer-Policy: no-referrer
   Cache-Control: no-store
+
+# Requests from apps connecting to an account carry a one-time id: never cache them or send them on in a Referer.
+/oauth/*
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
