@@ -6,6 +6,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
 import { authErrorMessage, passkeyCancelled, readAuthRedirect, type AuthErrorLike } from '@/core/auth';
+import { decodePendingConsent, encodePendingConsent } from '@/core/consent';
 import { API_URL } from './config';
 import { authStorage, kv } from './kv';
 
@@ -274,6 +275,71 @@ export async function addPasskey(): Promise<boolean> {
 export async function removePasskey(id: string): Promise<void> {
   const { error } = await supabase().auth.passkey.delete({ passkeyId: id });
   if (error) throw failure(error);
+}
+
+/** An app asking to connect to the account, such as an AI agent using Episodic's MCP server. */
+export type ConsentRequest =
+  | { kind: 'ask'; clientName: string; clientUri: string | null; redirectUri: string; scope: string; email: string }
+  /** The person approved this app before, so Supabase sends them straight back to it. */
+  | { kind: 'redirect'; url: string };
+
+const PENDING_CONSENT_KEY = 'oauth.pending';
+
+/** Supabase Auth's OAuth 2.1 server holds the request; `id` is its authorization_id. */
+export async function getConsentRequest(id: string): Promise<ConsentRequest> {
+  const { data, error } = await supabase().auth.oauth.getAuthorizationDetails(id);
+  if (error) throw failure(error);
+  if (!('authorization_id' in data)) return { kind: 'redirect', url: data.redirect_url };
+  return {
+    kind: 'ask',
+    clientName: data.client.name || 'An app',
+    clientUri: data.client.uri || null,
+    redirectUri: data.redirect_uri,
+    scope: data.scope,
+    email: data.user.email,
+  };
+}
+
+/** Approves or denies the request. Returns where to send the person: back to the app that asked. */
+export async function decideConsent(id: string, approve: boolean): Promise<string> {
+  const oauth = supabase().auth.oauth;
+  const options = { skipBrowserRedirect: true };
+  const { data, error } = approve ? await oauth.approveAuthorization(id, options) : await oauth.denyAuthorization(id, options);
+  if (error) throw failure(error);
+  return data.redirect_url;
+}
+
+/** An app the person allowed to connect to the account. */
+export interface ConnectedApp {
+  clientId: string;
+  name: string;
+  website: string | null;
+  connectedAt: string;
+}
+
+/** Apps the person approved on the consent screen. Asking refreshes the session, like passkeys. */
+export async function listConnectedApps(): Promise<ConnectedApp[]> {
+  const { data, error } = await supabase().auth.oauth.listGrants();
+  if (error) throw failure(error);
+  return data.map((g) => ({ clientId: g.client.id, name: g.client.name || 'An app', website: g.client.uri || null, connectedAt: g.granted_at }));
+}
+
+/** Withdraws the approval: Supabase signs the app out and it has to ask again. */
+export async function disconnectApp(clientId: string): Promise<void> {
+  const { error } = await supabase().auth.oauth.revokeGrant({ clientId });
+  if (error) throw failure(error);
+}
+
+/** Keeps the request while the person signs in, which may leave the page (Google sign-in). */
+export function rememberPendingConsent(id: string): void {
+  kv.set(PENDING_CONSENT_KEY, encodePendingConsent(id));
+}
+
+/** The request to go back to after signing in, if one is waiting. Reading it clears it. */
+export function takePendingConsent(): string | null {
+  const id = decodePendingConsent(kv.get(PENDING_CONSENT_KEY));
+  kv.remove(PENDING_CONSENT_KEY);
+  return id;
 }
 
 /** A finished redirect. `recovery` is true for a password reset link, which still needs a new password. */

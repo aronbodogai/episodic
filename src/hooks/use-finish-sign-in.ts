@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 
-import type { Account } from '@/services/auth';
+import { takePendingConsent, type Account } from '@/services/auth';
 import { checkPlus } from '@/services/cloud-sync';
 import { useAppState } from '@/state/app-state';
 
@@ -14,6 +14,13 @@ export function useFinishSignIn(): (account: Account) => void {
     setAccount(account);
     // Plus starts cloud sync, which merges this device's library into the account's.
     checkPlus(account).then(setPlus, () => {});
+    // Signed in to approve an app that's connecting to the account: go back to that request.
+    const consent = takePendingConsent();
+    if (consent) {
+      if (router.canDismiss()) router.dismissAll();
+      router.replace({ pathname: '/oauth/consent', params: { authorization_id: consent } });
+      return;
+    }
     if (router.canDismiss()) {
       router.dismissAll();
       if (!settings.onboarded) router.replace('/onboarding');

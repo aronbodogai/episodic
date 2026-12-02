@@ -111,6 +111,6 @@ writeFileSync(
     .map((url) => `  <url><loc>${url}</loc></url>`)
     .join('\n')}\n</urlset>\n`,
 );
-writeFileSync(join(out, 'robots.txt'), `User-agent: *\nDisallow: /auth/\n\nSitemap: ${site}/sitemap.xml\n`);
+writeFileSync(join(out, 'robots.txt'), `User-agent: *\nDisallow: /auth/\nDisallow: /oauth/\n\nSitemap: ${site}/sitemap.xml\n`);
 
 console.log(`Built ${sitemap.length} indexed pages into ${relative(process.cwd(), out) || '.'}`);

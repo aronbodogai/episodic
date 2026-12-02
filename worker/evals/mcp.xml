@@ -1,0 +1,51 @@
+<!--
+  Evaluation questions for the Episodic MCP server (src/mcp.ts, src/mcp-tools.ts), in the format
+  of the mcp-builder evaluation harness: each needs several tool calls to answer, and has one short
+  answer that shouldn't change. They only use the TMDB tools, so any connected account can run them.
+
+  NOT YET VERIFIED against the live server: TMDB wasn't reachable where these were written. Before
+  relying on them, run each one by hand (MCP Inspector, or an agent connected to
+  mcp.episodic.aroncreates.com) and fix any answer TMDB disagrees with.
+-->
+<evaluation>
+  <qa_pair>
+    <question>A TV drama that first aired in 2008 follows a high-school chemistry teacher who starts making methamphetamine. What is the title of episode 14 of its fifth season?</question>
+    <answer>Ozymandias</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>How many episodes are in the eighth and final season of the HBO fantasy series based on "A Song of Ice and Fire" that first aired in 2011?</question>
+    <answer>6</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is the runtime, in minutes, of the 1999 science-fiction movie in which a hacker named Neo learns that reality is a simulation?</question>
+    <answer>136</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>The second movie of a fantasy trilogy, released in 2002, is about the fellowship split between Rohan and Mordor. What is the name of the TMDB collection it belongs to?</question>
+    <answer>The Lord of the Rings Collection</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>A 2019 HBO miniseries dramatizes a 1986 nuclear disaster in Soviet Ukraine. How many episodes does it have in total?</question>
+    <answer>5</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is the title of the very last episode of the HBO crime drama about a New Jersey mob boss in therapy, which first aired in 1999?</question>
+    <answer>Made in America</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is the title of the first episode of season 2 of the American mockumentary sitcom set at the Scranton branch of a paper company, first aired in 2005?</question>
+    <answer>The Dundies</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>A Netflix series that first aired in 2016 is set in Hawkins, Indiana. What is the full title of its very first episode?</question>
+    <answer>Chapter One: The Vanishing of Will Byers</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>How many seasons does the British comedy-drama created by and starring Phoebe Waller-Bridge, first aired in 2016, have?</question>
+    <answer>2</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>A BBC series from 2010 moves a famous Victorian detective to modern London. How many episodes are in its first season?</question>
+    <answer>3</answer>
+  </qa_pair>
+</evaluation>

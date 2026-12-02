@@ -19,6 +19,7 @@ An app for iPhone, iPad and Android, plus a web version, built with Expo SDK 57 
 | Website | `site/` (Cloudflare static files) | episodic.aroncreates.com: home page, privacy policy, support, and the page sign-in links land on |
 | Web app | `dist/` from `npm run build:web`, hosted by `site/app.wrangler.jsonc` | app.episodic.aroncreates.com: the same app in a browser, with its library stored in that browser |
 | Web reminders | `worker/src/push.ts` (Cloudflare Worker and D1) | push.episodic.aroncreates.com: delivers the web app's reminders, which the browser encrypts before upload |
+| MCP server | `worker/src/mcp.ts` (Cloudflare Worker) | mcp.episodic.aroncreates.com/mcp: lets AI agents search TMDB and, once the person approves them, read their library (see MCP server) |
 
 ### Free and Plus
 
@@ -77,6 +78,48 @@ New seasons and shows that ended or were cancelled, sent by the push server (`wo
 - Browsers that allow notifications link themselves to the account after each sync (`linkAlerts` in `src/services/reminders.web.ts`, `public.register_push_target`), and unlink when someone signs out. Settings → Notifications has the two switches (`public.alert_settings`).
 - The Worker calls those functions with the public key and a secret, `ALERT_JOB_KEY`, whose SHA-256 is in `private.server_keys`. To change it, put a new secret on the Worker and update the hash.
 - `TMDB_READ_TOKEN` is also a Worker secret, the same token as in `.env`.
+
+### MCP server (AI agents)
+
+AI agents such as Claude can use Episodic through an MCP server, `episodic-mcp` (sign-in and routing in `worker/src/mcp.ts`, the tools in `worker/src/mcp-tools.ts`, configured in `worker/mcp.wrangler.jsonc`), at `https://mcp.episodic.aroncreates.com/mcp`. It speaks MCP over Streamable HTTP, statelessly, with the official SDK (`@modelcontextprotocol/server`).
+
+| Tool | What it does | Needs |
+|---|---|---|
+| `episodic_search_titles` | Search TMDB for shows and movies by name, optionally by type and year | an account |
+| `episodic_get_show`, `episodic_get_season`, `episodic_get_movie` | Details, status, seasons, episodes and air dates from TMDB | an account |
+| `episodic_search_library` | The person's tracked titles, by name, type or state | Plus |
+| `episodic_get_watched_episodes` | Which episodes of a show the person watched, and when | Plus |
+
+- **Answers:** Markdown by default; with `response_format: "json"` the same data comes as `structuredContent` with every field. Lists page with `limit` and `offset` (TMDB search with `page`) and say where the next page starts (`has_more`, `next_offset`). No answer goes over 25,000 characters: it returns fewer items instead.
+- **Errors** tell the agent what to do next (search for the right id, wait out TMDB's rate limit, reconnect when the sign-in expired). Each upstream call stops after 10 seconds or when the agent cancels. Unexpected errors are logged and shown only as a generic message.
+- **Tests:** `worker/test/mcp.test.ts`, including a round trip through the official MCP client. `worker/evals/mcp.xml` has 10 evaluation questions for agents; they haven't been checked against live TMDB yet.
+
+- **Signing in:** agents sign in with Supabase Auth's OAuth 2.1 server (`[auth.oauth_server]` in `supabase/config.toml`). An unauthenticated request gets a 401 pointing at `/.well-known/oauth-protected-resource/mcp`, which names Supabase as the authorization server. Agents register themselves (dynamic client registration), then Supabase sends the person to `episodic.aroncreates.com/oauth/consent`. That page hands them to the web app's consent screen (`src/app/oauth/consent.tsx`), which signs them in if needed and shows the agent's name, where it returns to, and what it can read. Settings → Account → Connected apps lists approved agents and disconnects them.
+- **Every request:** the Worker accepts only tokens that carry an OAuth `client_id`, so the app's own sessions don't work here, and asks Supabase (`/auth/v1/user`) whether the token is still good. Library reads go to the Data API with the agent's own token, so row level security applies: only that person's rows, and only with Plus.
+- **Read-only:** every tool only reads, and the database enforces it too. `public.check_request` runs before every Data API request and turns away anything but GET and HEAD from a token with a `client_id`, so an agent holding a token can't write to a table or call a function that changes something, even outside this server. It doesn't cover Supabase Storage or Realtime; anything added there later needs the same check in its policies.
+- TMDB calls use the Worker's own `TMDB_READ_TOKEN` secret, the same token as the other Workers. Results credit TMDB.
+- To try it locally: `npm run dev:mcp` in `worker/`, with `TMDB_READ_TOKEN` in `worker/.dev.vars`. Sign-in needs the real project, because the mock (`scripts/mock-supabase.mjs`) only covers the consent screen's endpoints.
+
+To connect, add `https://mcp.episodic.aroncreates.com/mcp` as a custom connector in Claude (Settings → Connectors), or for Claude Code:
+
+```bash
+claude mcp add --transport http episodic https://mcp.episodic.aroncreates.com/mcp
+```
+
+One-time setup, in this order:
+
+1. `npx supabase db push`, for `public.check_request`. Do this first: from then on, connected apps can only read.
+2. `npx supabase config push`, which turns on the OAuth 2.1 server and dynamic client registration. Check in the dashboard under Authentication → OAuth Server that it's on, with `/oauth/consent` as the authorization path.
+3. Deploy the website and the web app (push to `main`), so the consent pages exist.
+4. Create the Worker and its secret, then deploy it. It attaches `mcp.episodic.aroncreates.com` itself:
+
+   ```bash
+   cd worker
+   npx wrangler secret put TMDB_READ_TOKEN --config mcp.wrangler.jsonc
+   npm run deploy:mcp
+   ```
+
+5. Add `episodic-mcp` to Workers Builds (see Deploying) so `main` deploys it from then on.
 
 ### Air times
 
@@ -353,6 +396,7 @@ npx supabase config push
    - The app shows passkeys only when the project reports `passkeys_enabled` and the browser supports them, so they stay hidden until they're turned on here.
    - Only the web app has them for now. The iPhone and Android apps need a native passkey module and a development build, plus the app's identity on the website: `webcredentials:episodic.aroncreates.com` in Associated Domains with `/.well-known/apple-app-site-association`, and `/.well-known/assetlinks.json` for Android, whose `android:apk-key-hash:…` origin also goes in `rp_origins`.
    - Passkeys from the real project don't work on localhost. The mock (`scripts/mock-supabase.mjs`) has passkey endpoints for testing the screens locally: its relying party ID is `localhost` and it doesn't check signatures, so a stub for `navigator.credentials` in the browser can stand in for the system prompt.
+7. **OAuth 2.1 server** (`[auth.oauth_server]`, beta): lets AI agents sign in to use the MCP server (see MCP server). The authorization path `/oauth/consent` is added to the site URL, so Supabase sends people to `https://episodic.aroncreates.com/oauth/consent`, which forwards to the web app's consent screen. Dynamic client registration is on, so any app can register; nothing is shared until the person approves it by name. Agent tokens are read-only in the database (`public.check_request`). Supabase lists registered apps under Authentication → OAuth Apps.
 
 ## Checks
 
@@ -378,7 +422,7 @@ cd site && npm test
 
 ## Health checks
 
-Each Worker with code answers `GET /health` (and `HEAD`) for a status page: https://push.episodic.aroncreates.com/health, https://calendar.episodic.aroncreates.com/health, and the Feedback Worker's address once it's deployed. The code is in `worker/src/health.ts`.
+Each Worker with code answers `GET /health` (and `HEAD`) for a status page: https://push.episodic.aroncreates.com/health, https://calendar.episodic.aroncreates.com/health, https://mcp.episodic.aroncreates.com/health, and the Feedback Worker's address once it's deployed. The code is in `worker/src/health.ts`.
 
 ```json
 { "status": "degraded", "checks": { "tmdb": { "status": "ok", "critical": true, "latencyMs": 84 }, "tvmaze": { "status": "down", "critical": false, "latencyMs": 3001, "error": "timed out after 3000 ms" } }, "version": "…", "time": "2026-11-03T09:00:00.000Z" }
@@ -394,10 +438,11 @@ Each Worker with code answers `GET /health` (and `HEAD`) for a status page: http
 | Feedback (`episodic-api`) | required secrets set, TMDB accepts the token | TVmaze, Supabase answers `calendar_feed`, GitHub repository readable, R2 screenshots bucket |
 | `episodic-push` | D1 answers, VAPID key parses | queue no more than 15 minutes behind, `ALERT_JOB_KEY` and `TMDB_READ_TOKEN` set, Supabase accepts the job key, TMDB |
 | `episodic-calendar` | Supabase answers `calendar_feed` | |
+| `episodic-mcp` | Supabase answers, TMDB accepts the token | |
 
 ## Deploying
 
-The repository is private on GitHub (`aronbodogai/episodic`). Pushing to `main` deploys the website, the web app and both Workers through Cloudflare Workers Builds. Each one builds only when its own files change, runs its checks first, and stops without deploying if any fail. GitHub shows each build as a check on the commit.
+The repository is private on GitHub (`aronbodogai/episodic`). Pushing to `main` deploys the website, the web app and the Workers through Cloudflare Workers Builds. Each one builds only when its own files change, runs its checks first, and stops without deploying if any fail. GitHub shows each build as a check on the commit.
 
 | Worker | Root directory | Build command | Deploy command | Builds when these change |
 |---|---|---|---|---|
@@ -405,6 +450,7 @@ The repository is private on GitHub (`aronbodogai/episodic`). Pushing to `main` 
 | `episodic-web` | `site` | `npm ci --prefix ..`, then the app's typecheck, lint, tests and `build:web:release`, each through `npm --prefix ..` | `npx wrangler deploy --config app.wrangler.jsonc` | `src/`, `public/`, `assets/`, the root config files, `scripts/check-web-env.mjs`, `site/app.wrangler.jsonc` and `site/package*.json` |
 | `episodic-push` | `worker` | `npm run typecheck && npm test` | `npm run deploy:push` | `worker/` except the calendar and feedback files, and `src/core/push-crypto.ts` |
 | `episodic-calendar` | `worker` | `npm run typecheck && npm test` | `npm run deploy:calendar` | `worker/src/calendar.ts`, its config and test, and `worker/package*.json`, `tsconfig.json` and `worker-configuration.d.ts` |
+| `episodic-mcp` (to set up) | `worker` | `npm run typecheck && npm test` | `npm run deploy:mcp` | `worker/src/mcp.ts`, `worker/src/health.ts`, its config and test, and `worker/package*.json`, `tsconfig.json` and `worker-configuration.d.ts` |
 
 - The settings live in Cloudflare (each Worker → Settings → Build), not in this repository. Change them there, and keep this table in step.
 - `episodic-web` gets its `EXPO_PUBLIC_` values from its build variables, the same values as `.env`. `EXPO_PUBLIC_TMDB_READ_TOKEN` is stored there as a secret. It has to be the whole token, about 240 characters, or the build stops.
