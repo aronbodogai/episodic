@@ -10,6 +10,7 @@ import { directLink, wantedProperties } from '@/core/watch-links';
 import { usePlex } from '@/hooks/use-plex';
 import { useTheme } from '@/hooks/use-theme';
 import { PLEX_ENABLED } from '@/services/config';
+import { feedbackAvailable } from '@/services/feedback';
 import { ensureNotificationPermission, reminderSupport } from '@/services/reminders';
 import { backdropUrl, logoUrl } from '@/tmdb/images';
 import type { TmdbRegionProviders } from '@/tmdb/types';
@@ -17,7 +18,7 @@ import { wikidata } from '@/wikidata/client';
 
 import { stateLabel } from './format';
 import { showMenu } from './menu';
-import { Button, Icon, Poster, ProgressBar, Row, Txt } from './ui';
+import { Button, Group, Icon, Poster, ProgressBar, Row, Txt } from './ui';
 
 export function TitleHeader({
   name,
@@ -45,6 +46,17 @@ export function TitleHeader({
         ) : null}
       </View>
     </View>
+  );
+}
+
+/** Opens the feedback form with the show or movie filled in. */
+export function ReportRow({ type, tmdbId, name }: { type: MediaType; tmdbId: number; name: string }) {
+  if (!feedbackAvailable()) return null;
+  const about = `${name || 'Untitled'} (${type}/${tmdbId})`;
+  return (
+    <Group>
+      <Row title="Report a problem" onPress={() => router.push({ pathname: '/feedback', params: { about } })} chevron />
+    </Group>
   );
 }
 
@@ -88,7 +100,7 @@ export function TitleHero({
     <View style={[styles.hero, { backgroundColor: ink.surface }]}>
       {backdrop ? (
         <>
-          <Image source={{ uri: backdrop }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} accessible={false} />
+          <Image source={{ uri: backdrop }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} accessible={false} accessibilityLabel="" />
           <View style={[StyleSheet.absoluteFill, styles.scrim]} />
         </>
       ) : null}
@@ -200,7 +212,7 @@ export function Providers({
             <Image
               source={{ uri: logoUrl(p.logo_path) ?? undefined }}
               style={[styles.logo, { backgroundColor: theme.backgroundSelected }]}
-              accessibilityLabel={url ? undefined : p.provider_name}
+              accessibilityLabel={url ? '' : p.provider_name}
             />
           );
           if (!url) return <View key={p.provider_id}>{logo}</View>;
@@ -296,7 +308,7 @@ const styles = StyleSheet.create({
   mainColumn: { flex: 1, minWidth: 0, gap: Spacing.four },
   sideColumn: { width: 340, gap: Spacing.four },
   providers: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  logo: { width: 40, height: 40, borderRadius: 9 },
+  logo: { width: 44, height: 44, borderRadius: 9 },
   stars: { flexDirection: 'row', gap: Spacing.two },
 });
 

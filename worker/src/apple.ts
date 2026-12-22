@@ -56,6 +56,7 @@ export async function revokeWithCode(code: string, config: AppleConfig, now = Da
   const secret = await appleClientSecret(config, now);
   const tokenRes = await fetch(`${APPLE_ID}/auth/token`, {
     method: 'POST',
+    signal: AbortSignal.timeout(10_000),
     // No redirect_uri: native sign-in requests don't send one.
     body: new URLSearchParams({ client_id: config.clientId, client_secret: secret, code, grant_type: 'authorization_code' }),
   });
@@ -65,6 +66,7 @@ export async function revokeWithCode(code: string, config: AppleConfig, now = Da
 
   const revokeRes = await fetch(`${APPLE_ID}/auth/revoke`, {
     method: 'POST',
+    signal: AbortSignal.timeout(10_000),
     body: new URLSearchParams({ client_id: config.clientId, client_secret: secret, token: refreshToken, token_type_hint: 'refresh_token' }),
   });
   if (!revokeRes.ok) return { ok: false, step: 'revoke', status: revokeRes.status, error: await appleError(revokeRes) };

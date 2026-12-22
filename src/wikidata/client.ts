@@ -1,4 +1,5 @@
 import type { MediaType } from '@/core/types';
+import { fetchWithTimeout } from '@/services/http';
 
 /**
  * Wikidata, for streaming services' own title IDs, which TMDB doesn't share. Called straight from the
@@ -22,7 +23,7 @@ async function lookup(type: MediaType, tmdbId: number, properties: readonly stri
     ?item ?prop ?value .
   }`;
   // Browsers won't send a custom User-Agent, so Wikimedia asks apps to name themselves in Api-User-Agent.
-  const res = await fetch(`${ENDPOINT}?format=json&query=${encodeURIComponent(query)}`, {
+  const res = await fetchWithTimeout(`${ENDPOINT}?format=json&query=${encodeURIComponent(query)}`, {
     headers: { Accept: 'application/sparql-results+json', 'Api-User-Agent': 'Episodic (https://github.com/aronbodogai/episodic)' },
   });
   if (!res.ok) throw new Error(`Wikidata returned an error (${res.status}).`);

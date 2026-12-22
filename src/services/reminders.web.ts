@@ -3,6 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { base64url, encryptPush, fromBase64url } from '@/core/push-crypto';
 
 import { cloudClient } from './auth';
+import { fetchWithTimeout } from './http';
 import { kv } from './kv';
 import { planReminders, TEST_REMINDER } from './reminder-plan';
 import type { Settings } from './settings';
@@ -62,7 +63,7 @@ export async function ensureNotificationPermission(): Promise<boolean> {
 }
 
 async function serverKey(): Promise<Uint8Array> {
-  const res = await fetch(`${PUSH_URL}/key`);
+  const res = await fetchWithTimeout(`${PUSH_URL}/key`);
   if (!res.ok) throw new Error(`Push server answered ${res.status}`);
   return fromBase64url(((await res.json()) as { publicKey: string }).publicKey);
 }
@@ -91,7 +92,7 @@ async function encrypt(sub: PushSubscription, message: PushMessage): Promise<str
 }
 
 async function post(path: string, method: 'PUT' | 'POST', body: unknown): Promise<void> {
-  const res = await fetch(`${PUSH_URL}${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const res = await fetchWithTimeout(`${PUSH_URL}${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!res.ok) throw new Error(`Push server answered ${res.status}`);
 }
 

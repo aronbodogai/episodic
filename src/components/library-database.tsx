@@ -27,10 +27,7 @@ export function TemporaryLibrarySaver() {
 
   useEffect(() => {
     if (!isTemporaryLibrary() || libraryVersion === 0) return;
-    const timer = setTimeout(() => {
-      saveTemporaryLibrary(db).catch((error: unknown) => console.warn('Could not copy the private library', error));
-    }, 200);
-    return () => clearTimeout(timer);
+    saveTemporaryLibrary(db).catch((error: unknown) => console.warn('Could not copy the private library', error));
   }, [db, libraryVersion]);
 
   return null;

@@ -3,6 +3,7 @@ import { getLocales } from 'expo-localization';
 import { ENGLISH, needsEnglishFallback, requestLanguage, type TitleLanguage } from '@/core/title-language';
 import type { MediaType } from '@/core/types';
 import { getTmdbConfig, tmdbTokenRejected } from '@/services/config';
+import { fetchWithTimeout } from '@/services/http';
 
 import type {
   TmdbCollection,
@@ -62,7 +63,7 @@ async function request<T>(path: string, params: Params = {}): Promise<T> {
   for (let attempt = 0; attempt < 3; attempt++) {
     let res: Response;
     try {
-      res = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
+      res = await fetchWithTimeout(url, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
     } catch {
       throw new TmdbError("Can't reach TMDB. Check your connection and try again.", 0);
     }
@@ -81,7 +82,11 @@ async function request<T>(path: string, params: Params = {}): Promise<T> {
     }
     if (res.status === 404) throw new TmdbError('TMDB has no entry for this title.', 404);
     if (!res.ok) throw new TmdbError(`TMDB returned an error (${res.status}). Try again later.`, res.status);
-    return (await res.json()) as T;
+    try {
+      return (await res.json()) as T;
+    } catch {
+      throw new TmdbError("TMDB's answer didn't arrive in full. Try again.", 0);
+    }
   }
   throw new TmdbError('TMDB is busy right now. Try again in a moment.', 429);
 }

@@ -2,32 +2,19 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 
 import { handle, type Deps } from '../src/index.ts';
-import { verifyReport } from '../src/token.ts';
 
 function fakeEnv(overrides: { allow?: boolean } = {}) {
-  const stored = new Map<string, { value: unknown; contentType?: string }>();
   const env: Deps = {
-    GITHUB_API_URL: 'https://api.github.com',
-    GITHUB_REPO: 'me/feedback',
-    GITHUB_TOKEN: 'gh-token',
-    REPORT_SECRET: 'report-secret',
+    SLACK_WEBHOOK_URL: 'https://hooks.slack.test/services/T/B/hook-secret',
     TMDB_BASE_URL: 'https://api.themoviedb.org/3',
     TMDB_READ_TOKEN: 'tmdb-token',
     FEEDBACK_LIMITER: { limit: async () => ({ success: overrides.allow ?? true }) },
-    SCREENSHOTS: {
-      put: async (key, value, options) => {
-        stored.set(key, { value, contentType: options?.httpMetadata?.contentType });
-        return null;
-      },
-      get: async () => null,
-      head: async () => null,
-    },
     APPLE_CLIENT_ID: 'com.aroncreates.episodic',
     APPLE_TEAM_ID: '',
     APPLE_KEY_ID: '',
     APPLE_LIMITER: { limit: async () => ({ success: true }) },
   };
-  return { env, stored };
+  return { env };
 }
 
 function post(body: unknown): Request {
@@ -41,27 +28,31 @@ function post(body: unknown): Request {
 afterEach(() => mock.restoreAll());
 
 describe('POST /feedback', () => {
-  it('stores the screenshot, opens an issue and returns a working token', async () => {
-    const calls: { url: string; body: { title: string; body: string; labels: string[] } }[] = [];
+  it('posts to Slack and returns the report id', async () => {
+    const calls: { url: string; body: { text: string; blocks: { text: { text: string } }[] } }[] = [];
     mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
       calls.push({ url, body: JSON.parse(String(init.body)) });
-      return new Response(JSON.stringify({ number: 128 }), { status: 201 });
+      return new Response('ok');
     });
-    const { env, stored } = fakeEnv();
+    const { env } = fakeEnv();
 
     const res = await handle(
-      post({ type: 'bug', text: 'Season 3 shows 0/8', screenshot: { base64: btoa('jpeg'), mimeType: 'image/jpeg' } }),
+      post({
+        type: 'bug',
+        text: 'Season 3 shows 0/8',
+        about: 'Severance (tv/95396)',
+      }),
       env,
     );
 
     assert.equal(res.status, 201);
-    const data = (await res.json()) as { number: number; token: string };
-    assert.equal(data.number, 128);
-    assert.equal(await verifyReport(data.token, 'report-secret'), 128);
-    assert.equal(stored.size, 1);
-    assert.equal(calls[0].url, 'https://api.github.com/repos/me/feedback/issues');
-    assert.equal(calls[0].body.title, '[Bug] Season 3 shows 0/8');
-    assert.match(calls[0].body.body, /Screenshot: https:\/\/api\.episodic\.example\/s\/[0-9a-f-]{36}\.jpg/);
+    const { id } = (await res.json()) as { id: string };
+    assert.match(id, /^[2-9A-Z]{12}$/);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, env.SLACK_WEBHOOK_URL);
+    assert.equal(calls[0].body.text, `[Bug] Season 3 shows 0/8 (${id})`);
+    const facts = calls[0].body.blocks.at(-1)!.text.text;
+    assert.match(facts, /About: Severance \(tv\/95396\)/);
   });
 
   it('answers 429 when the rate limit is hit', async () => {
@@ -74,27 +65,28 @@ describe('POST /feedback', () => {
     assert.equal(res.status, 413);
   });
 
-  it('reports a GitHub failure as 502', async () => {
-    mock.method(globalThis, 'fetch', async () => new Response('nope', { status: 500 }));
-    const res = await handle(post({ type: 'idea', text: 'Widgets please' }), fakeEnv().env);
-    assert.equal(res.status, 502);
+  it('answers 502 when Slack refuses or is unreachable, without logging the webhook', async () => {
+    const logged: string[] = [];
+    mock.method(console, 'log', (line: string) => void logged.push(line));
+    const { env } = fakeEnv();
+    for (const answer of [
+      async () => new Response('no_service', { status: 404 }),
+      async () => Promise.reject(new TypeError(`fetch failed: ${env.SLACK_WEBHOOK_URL}`)),
+    ]) {
+      mock.method(globalThis, 'fetch', answer);
+      const res = await handle(post({ type: 'idea', text: 'Widgets please' }), env);
+      assert.equal(res.status, 502);
+      assert.doesNotMatch(await res.text(), /hook-secret/);
+    }
+    assert.equal(logged.length, 2);
+    assert.doesNotMatch(logged.join(), /hook-secret/);
   });
 });
 
-describe('GET /feedback/:token and /config', () => {
-  it('returns status for a valid token and 404 for a forged one', async () => {
-    mock.method(globalThis, 'fetch', async () =>
-      new Response(JSON.stringify({ state: 'open', labels: [{ name: 'planned' }] }), { status: 200 }),
-    );
-    const { env } = fakeEnv();
-    const { signReport } = await import('../src/token.ts');
-    const token = await signReport(7, 'report-secret');
-
-    const ok = await handle(new Request(`https://api.episodic.example/feedback/${token}`), env);
-    assert.deepEqual(await ok.json(), { status: 'planned', fixedIn: null });
-
-    const forged = await handle(new Request(`https://api.episodic.example/feedback/7.${'A'.repeat(43)}`), env);
-    assert.equal(forged.status, 404);
+describe('other routes', () => {
+  it('has no way to read a report back', async () => {
+    const res = await handle(new Request('https://api.episodic.example/feedback/K7Q2M9XDPA4T'), fakeEnv().env);
+    assert.equal(res.status, 404);
   });
 
   it('serves remote config', async () => {

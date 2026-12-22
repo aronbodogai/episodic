@@ -1,52 +1,46 @@
-import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Button, Field, Group, Notice, Row, Screen, Section, Segmented, ToggleRow, Txt } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { collectDiagnostics, describeDiagnostics } from '@/services/diagnostics';
-import { feedbackAvailable, sendFeedback, type FeedbackType } from '@/services/feedback';
+import { feedbackAvailable, loadDraft, saveDraft, sendFeedback, type FeedbackType } from '@/services/feedback';
 import { useAppState } from '@/state/app-state';
-
-const MAX_SCREENSHOT_BASE64 = 2_000_000;
 
 export default function FeedbackScreen() {
   const { settings, account } = useAppState();
   const [type, setType] = useState<FeedbackType>('bug');
-  const [text, setText] = useState('');
+  // Set when the form was opened from a show or movie.
+  const params = useLocalSearchParams<{ about?: string }>();
+  const [about, setAbout] = useState(params.about?.slice(0, 200) || null);
+  const [text, setText] = useState(loadDraft);
   const [email, setEmail] = useState(account?.email ?? '');
   const [withDiagnostics, setWithDiagnostics] = useState(true);
-  const [screenshot, setScreenshot] = useState<{ uri: string; base64: string; mimeType: string } | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sentId, setSentId] = useState<string | null>(null);
   const diagnostics = collectDiagnostics(settings.region);
 
-  async function attach() {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.5, base64: true });
-    if (result.canceled) return;
-    const asset = result.assets[0];
-    if (!asset.base64) return;
-    if (asset.base64.length > MAX_SCREENSHOT_BASE64) {
-      setError('That image is too large. Pick a screenshot instead of a photo.');
-      return;
-    }
-    setScreenshot({ uri: asset.uri, base64: asset.base64, mimeType: asset.mimeType ?? 'image/jpeg' });
+  function changeText(next: string) {
+    setText(next);
+    saveDraft(next);
   }
 
   async function send() {
     setSending(true);
     setError(null);
     try {
-      await sendFeedback({
+      const id = await sendFeedback({
         type,
         text: text.trim(),
         email: email.trim() || null,
         diagnostics: withDiagnostics ? diagnostics : null,
-        screenshot: screenshot ? { base64: screenshot.base64, mimeType: screenshot.mimeType } : null,
+        about,
       });
-      router.replace('/feedback/reports');
+      saveDraft('');
+      setText('');
+      setSentId(id);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't send. Try again.");
     } finally {
@@ -58,6 +52,23 @@ export default function FeedbackScreen() {
     return (
       <Screen>
         <Notice text="Feedback isn't available in this build yet." />
+      </Screen>
+    );
+  }
+
+  if (sentId) {
+    return (
+      <Screen>
+        <View accessibilityLiveRegion="polite" style={{ gap: Spacing.two }}>
+          <Txt variant="title">Thanks, it’s sent</Txt>
+          <Txt color="textSecondary">
+            {email.trim() ? `If there's something to ask or tell you, the answer goes to ${email.trim()}.` : 'It helps make Episodic better.'}
+          </Txt>
+          <Txt variant="footnote" color="textSecondary">
+            Report {sentId}
+          </Txt>
+        </View>
+        <Button title="Done" onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))} />
       </Screen>
     );
   }
@@ -75,21 +86,15 @@ export default function FeedbackScreen() {
       <Field
         multiline
         value={text}
-        onChangeText={setText}
+        onChangeText={changeText}
         placeholder={type === 'bug' ? 'What happened, and what did you expect?' : 'What would make Episodic better for you?'}
         accessibilityLabel="Your feedback"
         maxLength={4000}
       />
       <Group>
-        {screenshot ? (
-          <Row
-            left={<Image source={{ uri: screenshot.uri }} style={styles.thumb} />}
-            title="Screenshot attached"
-            right={<Button small variant="plain" title="Remove" onPress={() => setScreenshot(null)} />}
-          />
-        ) : (
-          <Row title="Attach a screenshot" onPress={attach} chevron />
-        )}
+        {about ? (
+          <Row title={about} subtitle="The report is about this" right={<Button small variant="plain" title="Remove" onPress={() => setAbout(null)} />} />
+        ) : null}
         <ToggleRow
           title="Include diagnostics"
           subtitle={describeDiagnostics(diagnostics)}
@@ -118,7 +123,3 @@ export default function FeedbackScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  thumb: { width: 30, height: 52, borderRadius: 5 },
-});

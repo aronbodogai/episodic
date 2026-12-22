@@ -9,6 +9,7 @@ type IoniconName = ComponentProps<typeof Ionicons>['name'];
 
 /** SF Symbols only exist on Apple platforms, so the web draws the closest Ionicons. Add a line when the app uses a new symbol. */
 const WEB_ICONS: Partial<Record<SFSymbol, IoniconName>> = {
+  'arrow.left': 'arrow-back',
   'bell.fill': 'notifications',
   checkmark: 'checkmark',
   'checkmark.icloud': 'cloud-done-outline',

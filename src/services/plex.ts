@@ -13,6 +13,7 @@ import {
 } from '@/core/plex';
 
 import { appVersion } from './diagnostics';
+import { fetchWithTimeout } from './http';
 import { kv } from './kv';
 
 /**
@@ -112,7 +113,7 @@ export async function beginPlexLogin(signal: AbortSignal): Promise<PlexLogin> {
   const popup = Platform.OS === 'web' ? window.open('about:blank', '_blank') : null;
   let pin: { id: number; code: string };
   try {
-    const res = await fetch('https://plex.tv/api/v2/pins?strong=true', { method: 'POST', headers: headers() });
+    const res = await fetchWithTimeout('https://plex.tv/api/v2/pins?strong=true', { method: 'POST', headers: headers() });
     if (!res.ok) throw new Error(`Plex answered ${res.status}.`);
     pin = (await res.json()) as { id: number; code: string };
   } catch (e) {

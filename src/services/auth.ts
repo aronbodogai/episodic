@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 
 import { authErrorMessage, passkeyCancelled, readAuthRedirect, type AuthErrorLike } from '@/core/auth';
 import { API_URL } from './config';
+import { fetchWithTimeout } from './http';
 import { authStorage, kv } from './kv';
 
 /**
@@ -85,6 +86,8 @@ function supabase(): SupabaseClient {
       // Google sign-in returns a one-time code that only this device can exchange.
       flowType: 'pkce',
     },
+    // A first sync can push a whole library, so it gets longer than a page load.
+    global: { fetch: (input, init) => fetchWithTimeout(input, init, 30_000) },
   });
   return client;
 }
@@ -166,7 +169,7 @@ export function cachedSignInMethods(): SignInMethods {
 /** Asks the project which providers are on. A public endpoint, so it doesn't count as an active user. */
 export async function fetchSignInMethods(): Promise<SignInMethods> {
   if (!url || !publishableKey) return cachedSignInMethods();
-  const res = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: publishableKey } });
+  const res = await fetchWithTimeout(`${url}/auth/v1/settings`, { headers: { apikey: publishableKey } });
   if (!res.ok) throw new Error(`Auth settings returned ${res.status}`);
   const { external = {}, passkeys_enabled } = (await res.json()) as {
     external?: Record<string, boolean>;
@@ -395,7 +398,7 @@ async function revokeAppleSignIn(identity: UserIdentity): Promise<boolean> {
   if (!credential.authorizationCode) throw new AuthFailure('Apple did not return a sign-in code. Try again.');
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/apple/revoke`, {
+    res = await fetchWithTimeout(`${API_URL}/apple/revoke`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ code: credential.authorizationCode }),

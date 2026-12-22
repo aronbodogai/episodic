@@ -1,4 +1,7 @@
+import * as SecureStore from 'expo-secure-store';
 import Storage from 'expo-sqlite/kv-store';
+
+import { sessionStorage } from './session-storage';
 
 /**
  * Small synchronous key-value storage for settings, the account and report lists.
@@ -13,5 +16,9 @@ export const kv = {
   },
 };
 
-/** Async storage in the shape Supabase Auth expects, for the session. */
-export const authStorage = Storage;
+/** The sign-in session, in the system keychain (iOS) or encrypted with the Keystore (Android). */
+export const authStorage = sessionStorage(
+  { getItem: SecureStore.getItemAsync, setItem: SecureStore.setItemAsync, removeItem: SecureStore.deleteItemAsync },
+  Storage,
+  () => Date.now().toString(36),
+);

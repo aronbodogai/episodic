@@ -13,7 +13,7 @@ export default function AboutScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <Image source={require('@/assets/images/icon.png')} style={styles.icon} accessible={false} />
+        <Image source={require('@/assets/images/icon.png')} style={styles.icon} accessible={false} accessibilityLabel="" />
         <Txt variant="title">Episodic</Txt>
       </View>
       <Section title="Data sources">

@@ -1,4 +1,5 @@
 import * as Application from 'expo-application';
+import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 
@@ -11,10 +12,9 @@ export interface Diagnostics {
 }
 
 export function collectDiagnostics(region: string): Diagnostics {
-  const version = Application.nativeApplicationVersion ?? 'dev';
-  const build = Application.nativeBuildVersion ?? '0';
+  const build = Application.nativeBuildVersion ?? (Platform.OS === 'web' ? 'web' : '0');
   return {
-    app: `${version} (${build})`,
+    app: `${appVersion()} (${build})`,
     os: `${Device.osName ?? Platform.OS} ${Device.osVersion ?? ''}`.trim(),
     device: Device.modelName ?? 'Unknown device',
     region,
@@ -26,5 +26,6 @@ export function describeDiagnostics(d: Diagnostics): string {
 }
 
 export function appVersion(): string {
-  return Application.nativeApplicationVersion ?? 'dev';
+  // The web app has no native version, so it uses the one in app.json.
+  return Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? 'dev';
 }

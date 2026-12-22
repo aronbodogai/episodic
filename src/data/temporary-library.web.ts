@@ -58,11 +58,26 @@ export async function restoreTemporaryLibrary(db: SQLiteDatabase): Promise<void>
   }
 }
 
-export async function saveTemporaryLibrary(db: SQLiteDatabase): Promise<void> {
-  if (!temporary) return;
+let waiting: Promise<void> | null = null;
+
+/**
+ * Starts right away, so the copy is made before the refresh that follows a change takes the write
+ * queue. A save that hasn't started yet also covers the changes made while it waits.
+ */
+export function saveTemporaryLibrary(db: SQLiteDatabase): Promise<void> {
+  if (!temporary) return Promise.resolve();
+  waiting ??= save(db).catch((error: unknown) => {
+    waiting = null;
+    throw error;
+  });
+  return waiting;
+}
+
+async function save(db: SQLiteDatabase): Promise<void> {
   let bytes: Uint8Array | undefined;
   // In the write queue, so the copy never holds half a change.
   await inTransaction(db, async (txn) => {
+    waiting = null;
     bytes = await txn.serializeAsync();
   });
   if (bytes) await withStore('readwrite', (store) => store.put(bytes, KEY));

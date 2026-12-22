@@ -183,5 +183,5 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   times: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  time: { borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
+  time: { borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' },
 });

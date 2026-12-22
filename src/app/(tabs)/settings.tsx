@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { Platform } from 'react-native';
 
 import { formatTime, onThisDevice } from '@/components/format';
 import { providerLabel } from '@/components/sign-in-options';
@@ -6,6 +7,7 @@ import { Group, Row, Screen, Section } from '@/components/ui';
 import { usePlexConnected } from '@/hooks/use-plex';
 import { accountsConfigured } from '@/services/auth';
 import { PLEX_ENABLED, PLUS_ENABLED } from '@/services/config';
+import { feedbackAvailable } from '@/services/feedback';
 import { regionName } from '@/services/settings';
 import { useAppState } from '@/state/app-state';
 
@@ -68,14 +70,18 @@ export default function SettingsScreen() {
       <Section>
         <Group>
           <Row title="Import data" onPress={() => router.push('/import')} chevron />
-          <Row title="Export data" onPress={() => router.push('/export')} chevron />
+          <Row
+            title="Export data"
+            subtitle={Platform.OS === 'web' && !plus ? `Your library is only ${onThisDevice()}. Save a backup now and then.` : undefined}
+            onPress={() => router.push('/export')}
+            chevron
+          />
         </Group>
       </Section>
 
       <Section>
         <Group>
-          <Row title="Send feedback" onPress={() => router.push('/feedback')} chevron />
-          <Row title="Your reports" onPress={() => router.push('/feedback/reports')} chevron />
+          {feedbackAvailable() ? <Row title="Send feedback" onPress={() => router.push('/feedback')} chevron /> : null}
           <Row title="About & credits" onPress={() => router.push('/about')} chevron />
         </Group>
       </Section>

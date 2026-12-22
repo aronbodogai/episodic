@@ -9,10 +9,6 @@
     "head_sampling_rate": 1
   },
   "vars": {
-    // owner/repo of a private repository that receives feedback as issues.
-    "GITHUB_REPO": "your-github-user/episodic-feedback",
-    // Override in .dev.vars to point local runs at scripts/mock-github.mjs.
-    "GITHUB_API_URL": "https://api.github.com",
     "TMDB_BASE_URL": "https://api.themoviedb.org/3",
     // Sign in with Apple, for revoking it when someone deletes their account (src/apple.ts).
     // The app's bundle ID, and the Team ID and Key ID from the Apple Developer account. The key
@@ -33,14 +29,11 @@
   // anyway, but `wrangler dev` only reads listed secrets from .dev.vars, so to try
   // /apple/revoke locally, add it here for that run.
   "secrets": {
-    "required": ["GITHUB_TOKEN", "REPORT_SECRET", "TMDB_READ_TOKEN"]
+    "required": ["SLACK_WEBHOOK_URL", "TMDB_READ_TOKEN"]
   },
-  "r2_buckets": [
-    {
-      "binding": "SCREENSHOTS",
-      "bucket_name": "episodic-feedback-screenshots"
-    }
-  ],
+  "routes": [{ "pattern": "api.episodic.aroncreates.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
   "ratelimits": [
     {
       // Five reports per minute per IP address.

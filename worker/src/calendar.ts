@@ -68,5 +68,5 @@ interface CalendarEnv {
 }
 
 export default {
-  fetch: (request, env) => handleCalendar(request, { ...env, fetch: (input, init) => fetch(input, init) }),
+  fetch: (request, env) => handleCalendar(request, { ...env, fetch: (input, init) => fetch(input, { signal: AbortSignal.timeout(10_000), ...init }) }),
 } satisfies ExportedHandler<CalendarEnv>;

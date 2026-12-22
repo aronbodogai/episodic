@@ -8,7 +8,6 @@ import { Platform } from 'react-native';
  */
 
 export const DATABASE_NAME = 'episodic.db';
-const DATABASE_VERSION = 5;
 
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -25,16 +24,17 @@ export function inTransaction(db: SQLiteDatabase, task: (txn: SQLiteDatabase) =>
   return result;
 }
 
-export async function migrateDb(db: SQLiteDatabase): Promise<void> {
-  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-  let version = row?.user_version ?? 0;
-  if (version >= DATABASE_VERSION) return;
+/** Adds a column unless it's there already. SQLite has no ADD COLUMN IF NOT EXISTS. */
+async function addColumn(db: SQLiteDatabase, table: string, column: string, type: string): Promise<void> {
+  const columns = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${table})`);
+  if (!columns.some((c) => c.name === column)) await db.execAsync(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+}
 
-  if (version === 0) {
-    // WAL needs shared memory, which the web build's file system doesn't have.
-    if (Platform.OS !== 'web') await db.execAsync(`PRAGMA journal_mode = 'wal';`);
+/** Each entry takes the database from the version of its index to the next one. */
+const MIGRATIONS: ((db: SQLiteDatabase) => Promise<void>)[] = [
+  async (db) => {
     await db.execAsync(`
-CREATE TABLE titles (
+CREATE TABLE IF NOT EXISTS titles (
   type TEXT NOT NULL CHECK (type IN ('tv', 'movie')),
   tmdb_id INTEGER NOT NULL,
   imdb_id TEXT,
@@ -51,7 +51,7 @@ CREATE TABLE titles (
   PRIMARY KEY (type, tmdb_id)
 );
 
-CREATE TABLE watched (
+CREATE TABLE IF NOT EXISTS watched (
   show_id INTEGER NOT NULL,
   season INTEGER NOT NULL,
   episode INTEGER NOT NULL,
@@ -62,7 +62,7 @@ CREATE TABLE watched (
 );
 
 -- Cached TMDB data for tracked titles. Safe to drop at any time; it is refetched.
-CREATE TABLE show_cache (
+CREATE TABLE IF NOT EXISTS show_cache (
   tmdb_id INTEGER PRIMARY KEY,
   status TEXT,
   next_air_date TEXT,
@@ -73,7 +73,7 @@ CREATE TABLE show_cache (
   refreshed_at TEXT NOT NULL
 );
 
-CREATE TABLE episode_cache (
+CREATE TABLE IF NOT EXISTS episode_cache (
   show_id INTEGER NOT NULL,
   season INTEGER NOT NULL,
   episode INTEGER NOT NULL,
@@ -82,9 +82,9 @@ CREATE TABLE episode_cache (
   episode_type TEXT,
   PRIMARY KEY (show_id, season, episode)
 );
-CREATE INDEX episode_cache_air_date ON episode_cache (air_date);
+CREATE INDEX IF NOT EXISTS episode_cache_air_date ON episode_cache (air_date);
 
-CREATE TABLE movie_cache (
+CREATE TABLE IF NOT EXISTS movie_cache (
   tmdb_id INTEGER PRIMARY KEY,
   region TEXT NOT NULL,
   theatrical TEXT,
@@ -96,52 +96,66 @@ CREATE TABLE movie_cache (
   refreshed_at TEXT NOT NULL
 );
 `);
-    version = 1;
-  }
+  },
 
-  if (version === 1) {
-    // Cloud sync pushes the records that changed since they last matched the server.
+  // Cloud sync pushes the records that changed since they last matched the server.
+  async (db) => {
+    await addColumn(db, 'titles', 'synced', 'INTEGER NOT NULL DEFAULT 0');
+    await addColumn(db, 'watched', 'synced', 'INTEGER NOT NULL DEFAULT 0');
     await db.execAsync(`
-ALTER TABLE titles ADD COLUMN synced INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE watched ADD COLUMN synced INTEGER NOT NULL DEFAULT 0;
-CREATE INDEX titles_unsynced ON titles (synced) WHERE synced = 0;
-CREATE INDEX watched_unsynced ON watched (synced) WHERE synced = 0;
+CREATE INDEX IF NOT EXISTS titles_unsynced ON titles (synced) WHERE synced = 0;
+CREATE INDEX IF NOT EXISTS watched_unsynced ON watched (synced) WHERE synced = 0;
 `);
-    version = 2;
-  }
+  },
 
-  if (version === 2) {
-    // Time Machine adds up watch time, so it needs episode runtimes and movie genres. The cache is
-    // marked stale so the next refresh fetches them for titles that were cached before.
+  // Time Machine adds up watch time, so it needs episode runtimes and movie genres. The cache is
+  // marked stale so the next refresh fetches them for titles that were cached before.
+  async (db) => {
+    await addColumn(db, 'episode_cache', 'runtime', 'INTEGER');
+    await addColumn(db, 'movie_cache', 'genres', 'TEXT');
     await db.execAsync(`
-ALTER TABLE episode_cache ADD COLUMN runtime INTEGER;
-ALTER TABLE movie_cache ADD COLUMN genres TEXT;
 UPDATE show_cache SET refreshed_at = '';
 UPDATE movie_cache SET refreshed_at = '';
 `);
-    version = 3;
-  }
+  },
 
-  if (version === 3) {
-    // Exact air times from TVmaze (src/tvmaze/client.ts): the show's TVmaze ID, so it's looked up once,
-    // and each episode's air time. The cache is marked stale so the next refresh fetches them.
-    await db.execAsync(`
-ALTER TABLE show_cache ADD COLUMN tvmaze_id INTEGER;
-ALTER TABLE episode_cache ADD COLUMN air_stamp TEXT;
-UPDATE show_cache SET refreshed_at = '';
-`);
-    version = 4;
-  }
+  // Exact air times from TVmaze (src/tvmaze/client.ts): the show's TVmaze ID, so it's looked up once,
+  // and each episode's air time. The cache is marked stale so the next refresh fetches them.
+  async (db) => {
+    await addColumn(db, 'show_cache', 'tvmaze_id', 'INTEGER');
+    await addColumn(db, 'episode_cache', 'air_stamp', 'TEXT');
+    await db.execAsync(`UPDATE show_cache SET refreshed_at = ''`);
+  },
 
-  if (version === 4) {
-    // Whether the next season is confirmed (src/core/renewal.ts), for the Upcoming tab. The cache is
-    // marked stale so the next refresh works it out.
-    await db.execAsync(`
-ALTER TABLE show_cache ADD COLUMN renewal TEXT;
-UPDATE show_cache SET refreshed_at = '';
-`);
-    version = 5;
-  }
+  // Whether the next season is confirmed (src/core/renewal.ts), for the Upcoming tab. The cache is
+  // marked stale so the next refresh works it out.
+  async (db) => {
+    await addColumn(db, 'show_cache', 'renewal', 'TEXT');
+    await db.execAsync(`UPDATE show_cache SET refreshed_at = ''`);
+  },
+];
 
-  await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
+/**
+ * Brings the database up to date. Each step and its version number are saved together, so an app
+ * that is closed halfway carries on from the last finished step.
+ *
+ * The steps also skip what is already there. Earlier releases saved the version only after the last
+ * step, so an upgrade they didn't finish left tables or columns behind, and every launch after
+ * that failed on them. Those libraries open again with this.
+ */
+export async function migrateDb(db: SQLiteDatabase): Promise<void> {
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  const from = row?.user_version ?? 0;
+  if (from >= MIGRATIONS.length) return;
+
+  // WAL needs shared memory, which the web build's file system doesn't have. It can't be turned on
+  // inside a transaction.
+  if (from === 0 && Platform.OS !== 'web') await db.execAsync(`PRAGMA journal_mode = 'wal'`);
+
+  for (let version = from; version < MIGRATIONS.length; version++) {
+    await db.withTransactionAsync(async () => {
+      await MIGRATIONS[version](db);
+      await db.execAsync(`PRAGMA user_version = ${version + 1}`);
+    });
+  }
 }

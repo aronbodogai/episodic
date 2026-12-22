@@ -5,14 +5,14 @@ description: What data Episodic and this website handle, where it goes, how long
 <div class="page">
   <article class="wrap prose">
     <h1>Privacy policy</h1>
-    <p class="updated">Last updated: 2 November 2026</p>
-    <p class="intro">Episodic is an app for iPhone and iPad that keeps track of the shows and movies you watch. It also runs in your browser at <a href="https://app.episodic.aroncreates.com">app.episodic.aroncreates.com</a>. This policy explains what data the app, its web version and this website handle, where it goes and what you can do about it.</p>
+    <p class="updated">Last updated: 22 December 2026</p>
+    <p class="intro">Episodic is an app for iPhone, iPad and Android that keeps track of the shows and movies you watch. It also runs in your browser at <a href="https://app.episodic.aroncreates.com">app.episodic.aroncreates.com</a>. This policy explains what data the app, its web version and this website handle, where it goes and what you can do about it.</p>
 
     <section class="summary" aria-labelledby="short">
       <h2 id="short">The short version</h2>
       <ul>
         <li>Your library (the shows and movies you track, the episodes you've watched and your ratings) is stored on your devices. We only have a copy if you use cloud sync, which comes with Plus.</li>
-        <li>Episodic has no ads, doesn't track you across apps or websites, and we never sell data. The iPhone and iPad app has no analytics. This website and the web version count visits with Cloudflare Web Analytics, which sets no cookies and doesn't identify you.</li>
+        <li>Episodic has no ads, doesn't track you across apps or websites, and we never sell data. The phone and tablet apps have no analytics. This website and the web version count visits with Cloudflare Web Analytics, which sets no cookies and doesn't identify you.</li>
         <li>Every feature works without an account.</li>
         <li>Show and movie information comes straight from TMDB, episode air times from TVmaze, and links to streaming services from Wikidata, so your device contacts them directly.</li>
       </ul>
@@ -22,7 +22,7 @@ description: What data Episodic and this website handle, where it goes, how long
     <p>Episodic is made by {{owner}} ("we", "us"), who is responsible for your data. You can reach us at {{email}}.</p>
 
     <h2 id="device">Data that stays on your device</h2>
-    <p>The app keeps these on your iPhone or iPad, and we can't see them:</p>
+    <p>The app keeps these on your phone or tablet, and we can't see them:</p>
     <ul>
       <li>your library: tracked shows and movies, watched episodes, your watchlist and ratings</li>
       <li>settings such as your region and reminder time</li>
@@ -30,8 +30,8 @@ description: What data Episodic and this website handle, where it goes, how long
       <li>the names of devices you've synced with</li>
       <li>if you're signed in, your account's email address and how you signed in</li>
     </ul>
-    <p>They're deleted when you delete the app. If you back up your device to iCloud or a computer, the backup includes them.</p>
-    <p>The web version keeps the same kinds of data in your browser's storage on that computer, including your sign-in if you sign in. It's deleted when you clear the browsing data for app.episodic.aroncreates.com. The web version and the iPhone app don't share a library.</p>
+    <p>They're deleted when you delete the app. If you back up your device to iCloud, Google or a computer, the backup includes them. If you're signed in, the keys to your session are in the iPhone's keychain, or encrypted with Android's Keystore.</p>
+    <p>The web version keeps the same kinds of data in your browser's storage on that computer, including your sign-in if you sign in. It's deleted when you clear the browsing data for app.episodic.aroncreates.com. The web version and the phone apps don't share a library unless you use cloud sync.</p>
 
     <h2 id="leaves">Data that leaves your device</h2>
 
@@ -44,8 +44,8 @@ description: What data Episodic and this website handle, where it goes, how long
     <p>When it starts, the app asks our server for its current settings, such as the key it uses for TMDB. The server runs on Cloudflare, which receives your IP address to deliver the request. The server's technical logs can include your IP address and approximate location, such as your country, and are kept for up to 7 days to fix problems and prevent abuse.</p>
 
     <h3 id="feedback">Feedback you send</h3>
-    <p>When you report a bug or suggest a feature in the app, we receive what's on the form: your message and, if you add them, a screenshot, an email address for a reply, and diagnostics (app version, iOS version, device model and your region setting). If you're signed in, the email field starts with your account's address, and you can change or clear it. Your library is never included.</p>
-    <p>Reports are stored as issues in a private GitHub repository that only we can access, and screenshots are stored with Cloudflare. To limit abuse, our server counts reports per IP address for one minute. We use reports to fix problems, improve Episodic and reply to you. We keep a report while it's useful for that, and if you ask, we delete it, screenshot included.</p>
+    <p>When you report a bug or suggest a feature in the app, we receive what's on the form: your message and, if you add them, an email address for a reply, and diagnostics (app version, system version, device model and your region setting). If you start from a show or movie, the report also names it; you can remove that before sending. If you're signed in, the email field starts with your account's address, and you can change or clear it. Your library is never included.</p>
+    <p>Reports are posted to a private Slack channel that only we can access. To limit abuse, our server counts reports per IP address for one minute. We use reports to fix problems, improve Episodic and reply to you. We keep a report while it's useful for that, and if you ask, we delete it.</p>
 
     <h3 id="accounts">Accounts (optional)</h3>
     <p>You don't need an account to use Episodic. When the welcome or sign-in screen is open, the app asks our account provider, Supabase, which sign-in options are available, so Supabase receives your IP address.</p>
@@ -70,17 +70,18 @@ description: What data Episodic and this website handle, where it goes, how long
     <p>If your account uses Sign in with Apple, the iPhone and iPad app asks you to confirm with Apple once more before deleting it. Our server passes the one-time code from that confirmation to Apple, which then stops sharing your Apple ID with Episodic. The server doesn't keep the code. The web version can't do this, so if you delete the account there, remove Episodic under Sign in with Apple in your Apple ID settings.</p>
 
     <h3 id="reminders">Reminders</h3>
-    <p>In the iPhone and iPad app, reminders are scheduled on your device, and nothing about them leaves it.</p>
+    <p>In the phone and tablet apps, reminders are scheduled on your device, and nothing about them leaves it.</p>
     <p>A browser can't show a notification at a set time while the page is closed, so if you allow notifications in the web version, its reminders go through our push server. Your browser encrypts each reminder before uploading it, so the server can't read it. The server stores your browser's push address, which comes from your browser's push service (Google, Mozilla, Apple or Microsoft), when each reminder is due, and the encrypted reminders. At that time it hands the reminder to the push service, which delivers it to your browser and can't read it either. Each reminder is deleted once it's delivered, or 12 hours after it was due. Your push address is deleted when no reminders are left, for example when you turn them off, or when the push service tells us the browser has stopped accepting them.</p>
 
     <h3 id="nearby">Nearby sync</h3>
-    <p>Nearby sync sends your library directly between your devices over Bluetooth or Wi-Fi, encrypted with Apple's Multipeer Connectivity. It doesn't go through the internet or our servers. While the Nearby sync screen is open, your device's name is visible to other devices nearby that have Episodic's Nearby sync screen open.</p>
+    <p>Nearby sync sends your library directly between your devices over Bluetooth or Wi-Fi, encrypted, with Apple's Multipeer Connectivity on iPhone and iPad and Google's Nearby Connections on Android. It doesn't go through the internet or our servers. While the Nearby sync screen is open, your device's name is visible to other devices nearby that have Episodic's Nearby sync screen open.</p>
+    <p>Android 12 and older only let an app look for nearby devices if it has the location permission, so Episodic asks for it when you start Nearby sync. It doesn't look up, store or send your location.</p>
 
     <h3 id="files">Export and import</h3>
     <p>Exported files are created on your device, and you choose where they go. We don't receive them.</p>
 
-    <h3 id="apple">Data from Apple</h3>
-    <p>Apple provides App Store downloads. If you've chosen to share analytics with app developers in your device's settings, Apple shares usage statistics and crash reports with us that don't identify you.</p>
+    <h3 id="apple">Data from Apple and Google</h3>
+    <p>Apple provides App Store downloads. If you've chosen to share analytics with app developers in your device's settings, Apple shares usage statistics and crash reports with us that don't identify you. Google does the same for apps from Google Play, if you share usage and diagnostics in Android's settings.</p>
 
     <h3 id="website">This website</h3>
     <p>This website is hosted by Cloudflare. It uses no cookies, and no third-party content apart from Cloudflare's visit statistics, described under <a href="#analytics">Visit statistics</a>. Cloudflare processes your IP address to deliver pages and protect the site from attacks.</p>
@@ -90,7 +91,7 @@ description: What data Episodic and this website handle, where it goes, how long
 
     <h3 id="analytics">Visit statistics</h3>
     <p>This website and the web version use Cloudflare Web Analytics to count visits and see how fast pages load. Cloudflare adds a small script to each page. For each page you open, it reports the address without anything after a "?", the site that linked to it, your browser, operating system and device type, and how long the page took to load. In the web version, the address can show which show or movie you opened. Cloudflare works out your country from your IP address.</p>
-    <p>The script sets no cookies, stores nothing in your browser, and doesn't use your IP address or browser details to recognize you, so we only see totals, never individual visitors. Cloudflare keeps the full data for 7 days, and after that a sample of about a tenth of it. The iPhone and iPad app doesn't use it.</p>
+    <p>The script sets no cookies, stores nothing in your browser, and doesn't use your IP address or browser details to recognize you, so we only see totals, never individual visitors. Cloudflare keeps the full data for 7 days, and after that a sample of about a tenth of it. The phone and tablet apps don't use it.</p>
 
     <h2 id="processors">Who processes data for us</h2>
     <div class="table-wrap">
@@ -100,8 +101,8 @@ description: What data Episodic and this website handle, where it goes, how long
         </thead>
         <tbody>
           <tr><th scope="row">Supabase</th><td>Accounts, account emails and cloud sync</td><td>Frankfurt, Germany</td></tr>
-          <tr><th scope="row">Cloudflare</th><td>The app's server, feedback screenshots, this website, the web version and its reminders, and visit statistics for both websites</td><td>Worldwide network</td></tr>
-          <tr><th scope="row">GitHub</th><td>Storing feedback reports</td><td>United States</td></tr>
+          <tr><th scope="row">Cloudflare</th><td>The app's server, this website, the web version and its reminders, and visit statistics for both websites</td><td>Worldwide network</td></tr>
+          <tr><th scope="row">Slack</th><td>Receiving and storing feedback reports</td><td>United States</td></tr>
           <tr><th scope="row">Resend</th><td>Delivering account emails, such as sign-up codes and password resets</td><td>United States, sent from Ireland</td></tr>
         </tbody>
       </table>
@@ -109,7 +110,7 @@ description: What data Episodic and this website handle, where it goes, how long
     <p>TMDB, TVmaze and Wikidata, and Google or Apple if you sign in with them, receive data directly from you and handle it under their own privacy policies. If you use reminders in the web version, your browser's push service delivers them, encrypted. We don't sell your data or share it for advertising.</p>
 
     <h2 id="transfers">International transfers</h2>
-    <p>Supabase, Cloudflare, GitHub and Resend are US companies and may process data outside your country. Where a provider is certified under the EU-U.S. Data Privacy Framework, we rely on that certification. Otherwise, the transfer is covered by the European Commission's standard contractual clauses.</p>
+    <p>Supabase, Cloudflare, Slack and Resend are US companies and may process data outside your country. Where a provider is certified under the EU-U.S. Data Privacy Framework, we rely on that certification. Otherwise, the transfer is covered by the European Commission's standard contractual clauses.</p>
 
     <h2 id="legal">Legal bases</h2>
     <p>If you're in the European Economic Area, the UK or Switzerland, we process your data:</p>
