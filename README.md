@@ -14,7 +14,7 @@ An app for iPhone, iPad and Android, plus a web version, built with Expo SDK 57 
 | TVmaze | Called straight from the app | Exact episode air times, so episodes land on the right local day (see Air times) |
 | Reminders | Local notifications | One digest per day, planned on the device from cached air dates |
 | Nearby sync | `expo-nearby-connections` | iPhone and iPad sync over Bluetooth or peer-to-peer Wi-Fi (Apple Multipeer Connectivity) |
-| Feedback | `worker/` (Cloudflare Worker) | Posts in-app reports to a Slack channel, serves a rotatable TMDB token, and revokes Sign in with Apple when an account is deleted |
+| Feedback | `worker/` (Cloudflare Worker) | Posts in-app reports to a Slack channel, runs the bot that has Claude look into them, serves a rotatable TMDB token, and revokes Sign in with Apple when an account is deleted |
 | Accounts and Plus | `supabase/` | Optional accounts: email and password, Google, or Sign in with Apple, and passkeys in the web app. Free accounts are one auth row; library tables are Plus-only. Account emails go out through Resend |
 | Website | `site/` (Cloudflare static files) | episodic.aroncreates.com: home page, privacy policy, support, and the page sign-in links land on |
 | Web app | `dist/` from `npm run build:web`, hosted by `site/app.wrangler.jsonc` | app.episodic.aroncreates.com: the same app in a browser, with its library stored in that browser |
@@ -211,6 +211,7 @@ npm run deploy
 ```
 
 - `docs/SLACK_REPORTS.md` says how to make the Slack webhook, and what a report looks like there. The channel is the only place reports are kept: the Worker stores nothing.
+- The same page sets up the bot that has Claude investigate each report and, on your ✅, open a pull request with a fix. Without its secrets it is off.
 - The Worker's address is https://api.episodic.aroncreates.com. The first deploy creates it, with its certificate.
 - Put that address in `EXPO_PUBLIC_API_URL`: in `.env`, in the build variables of `episodic-web` and in EAS. Until then the app hides feedback. Setting it also turns on Sign in with Apple and makes the app use the Worker's TMDB token, so check `/health` first.
 - Sign in with Apple needs this Worker too, with its own key (see Accounts → Apple).

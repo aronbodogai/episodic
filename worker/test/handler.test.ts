@@ -3,6 +3,8 @@ import { afterEach, describe, it, mock } from 'node:test';
 
 import { handle, type Deps } from '../src/index.ts';
 
+const noLater = () => assert.fail('no work should be left for later');
+
 function fakeEnv(overrides: { allow?: boolean } = {}) {
   const env: Deps = {
     SLACK_WEBHOOK_URL: 'https://hooks.slack.test/services/T/B/hook-secret',
@@ -13,6 +15,7 @@ function fakeEnv(overrides: { allow?: boolean } = {}) {
     APPLE_TEAM_ID: '',
     APPLE_KEY_ID: '',
     APPLE_LIMITER: { limit: async () => ({ success: true }) },
+    REPOSITORY: 'aronbodogai/episodic',
   };
   return { env };
 }
@@ -43,6 +46,7 @@ describe('POST /feedback', () => {
         about: 'Severance (tv/95396)',
       }),
       env,
+      noLater,
     );
 
     assert.equal(res.status, 201);
@@ -56,12 +60,12 @@ describe('POST /feedback', () => {
   });
 
   it('answers 429 when the rate limit is hit', async () => {
-    const res = await handle(post({ type: 'bug', text: 'Season 3 shows 0/8' }), fakeEnv({ allow: false }).env);
+    const res = await handle(post({ type: 'bug', text: 'Season 3 shows 0/8' }), fakeEnv({ allow: false }).env, noLater);
     assert.equal(res.status, 429);
   });
 
   it('refuses bodies over the size limit without reading them', async () => {
-    const res = await handle(post({ type: 'bug', text: 'x'.repeat(3_000_000) }), fakeEnv().env);
+    const res = await handle(post({ type: 'bug', text: 'x'.repeat(3_000_000) }), fakeEnv().env, noLater);
     assert.equal(res.status, 413);
   });
 
@@ -74,7 +78,7 @@ describe('POST /feedback', () => {
       async () => Promise.reject(new TypeError(`fetch failed: ${env.SLACK_WEBHOOK_URL}`)),
     ]) {
       mock.method(globalThis, 'fetch', answer);
-      const res = await handle(post({ type: 'idea', text: 'Widgets please' }), env);
+      const res = await handle(post({ type: 'idea', text: 'Widgets please' }), env, noLater);
       assert.equal(res.status, 502);
       assert.doesNotMatch(await res.text(), /hook-secret/);
     }
@@ -85,12 +89,12 @@ describe('POST /feedback', () => {
 
 describe('other routes', () => {
   it('has no way to read a report back', async () => {
-    const res = await handle(new Request('https://api.episodic.example/feedback/K7Q2M9XDPA4T'), fakeEnv().env);
+    const res = await handle(new Request('https://api.episodic.example/feedback/K7Q2M9XDPA4T'), fakeEnv().env, noLater);
     assert.equal(res.status, 404);
   });
 
   it('serves remote config', async () => {
-    const res = await handle(new Request('https://api.episodic.example/config'), fakeEnv().env);
+    const res = await handle(new Request('https://api.episodic.example/config'), fakeEnv().env, noLater);
     assert.deepEqual(await res.json(), { tmdbBaseUrl: 'https://api.themoviedb.org/3', tmdbToken: 'tmdb-token' });
   });
 });

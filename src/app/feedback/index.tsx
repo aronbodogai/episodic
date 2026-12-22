@@ -117,7 +117,7 @@ export default function FeedbackScreen() {
       <View style={{ gap: Spacing.two }}>
         <Button title="Send" onPress={send} loading={sending} disabled={text.trim().length < 5} />
         <Txt variant="footnote" color="textSecondary">
-          Only what you see here is sent. Your library is never included.
+          Only what you see here is sent. Your library is never included. We use AI (Claude by Anthropic) to look into reports, without your email address.
         </Txt>
       </View>
     </Screen>
