@@ -2,6 +2,7 @@ import type { TvmazeEpisode } from '@/core/airtime';
 import { normalizeDate } from '@/core/dates';
 import { rateLimiter } from '@/core/rate-limit';
 import type { AnnouncedSeason } from '@/core/renewal';
+import { fetchWithTimeout } from '@/services/http';
 
 /**
  * TVmaze, for exact air times and announced seasons (https://www.tvmaze.com/api). Called straight from the device like TMDB:
@@ -31,7 +32,7 @@ async function request<T>(path: string, cost = 1): Promise<T | null> {
     await slot(cost);
     let res: Response;
     try {
-      res = await fetch(`${BASE_URL}${path}`, { headers: { Accept: 'application/json' } });
+      res = await fetchWithTimeout(`${BASE_URL}${path}`, { headers: { Accept: 'application/json' } });
     } catch {
       throw new TvmazeError("Can't reach TVmaze.", 0);
     }

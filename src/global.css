@@ -7,3 +7,23 @@
   --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
   --font-serif: Georgia, 'Times New Roman', serif;
 }
+
+/* The header's back button is 30 pixels wide. This widens the part that takes clicks and taps to 44. */
+[aria-label$='back' i][role='button'],
+a[aria-label$='back' i] {
+  position: relative;
+}
+[aria-label$='back' i][role='button']::after,
+a[aria-label$='back' i]::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+
+/* A switch is drawn 40 by 20. This is the invisible checkbox on top of it. */
+input[role='switch'] {
+  width: 48px !important;
+  height: 44px !important;
+  top: -12px !important;
+  left: -4px !important;
+}

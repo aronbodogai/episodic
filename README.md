@@ -14,7 +14,7 @@ An app for iPhone, iPad and Android, plus a web version, built with Expo SDK 57 
 | TVmaze | Called straight from the app | Exact episode air times, so episodes land on the right local day (see Air times) |
 | Reminders | Local notifications | One digest per day, planned on the device from cached air dates |
 | Nearby sync | `expo-nearby-connections` | iPhone and iPad sync over Bluetooth or peer-to-peer Wi-Fi (Apple Multipeer Connectivity) |
-| Feedback | `worker/` (Cloudflare Worker) | Turns in-app reports into GitHub issues, serves a rotatable TMDB token, and revokes Sign in with Apple when an account is deleted |
+| Feedback | `worker/` (Cloudflare Worker) | Posts in-app reports to a Slack channel, serves a rotatable TMDB token, and revokes Sign in with Apple when an account is deleted |
 | Accounts and Plus | `supabase/` | Optional accounts: email and password, Google, or Sign in with Apple, and passkeys in the web app. Free accounts are one auth row; library tables are Plus-only. Account emails go out through Resend |
 | Website | `site/` (Cloudflare static files) | episodic.aroncreates.com: home page, privacy policy, support, and the page sign-in links land on |
 | Web app | `dist/` from `npm run build:web`, hosted by `site/app.wrangler.jsonc` | app.episodic.aroncreates.com: the same app in a browser, with its library stored in that browser |
@@ -113,8 +113,10 @@ Movies without a year match the most popular title of that name only when it's a
 1. Install dependencies:
 
    ```bash
-   npm install
+   npm ci
    ```
+
+   Node's version is in `.nvmrc`.
 
 2. Copy `.env.example` to `.env.local` and add your TMDB "API Read Access Token" from https://www.themoviedb.org/settings/api. Other values are optional.
 
@@ -202,18 +204,15 @@ On iOS the app uses `assets/episodic.icon`, an Icon Composer file. Xcode turns i
 
 ```bash
 cd worker
-npm install
-npx wrangler r2 bucket create episodic-feedback-screenshots
-npx wrangler secret put GITHUB_TOKEN
-npx wrangler secret put REPORT_SECRET
+npm ci
+npx wrangler secret put SLACK_WEBHOOK_URL
 npx wrangler secret put TMDB_READ_TOKEN
 npm run deploy
 ```
 
-- Set `GITHUB_REPO` in `worker/wrangler.jsonc` to a **private** repo. The token needs write access to that repo's issues only (a fine-grained token).
-- `REPORT_SECRET` is any long random string. It signs the report tokens the app uses to check status.
-- Put the deployed URL in `EXPO_PUBLIC_API_URL`.
-- To show a status in the app, add the `planned` label to an issue, or close it with `fixed` and `fixed-in:1.0.2`.
+- `docs/SLACK_REPORTS.md` says how to make the Slack webhook, and what a report looks like there. The channel is the only place reports are kept: the Worker stores nothing.
+- The Worker's address is https://api.episodic.aroncreates.com. The first deploy creates it, with its certificate.
+- Put that address in `EXPO_PUBLIC_API_URL`: in `.env`, in the build variables of `episodic-web` and in EAS. Until then the app hides feedback. Setting it also turns on Sign in with Apple and makes the app use the Worker's TMDB token, so check `/health` first.
 - Sign in with Apple needs this Worker too, with its own key (see Accounts → Apple).
 
 ## Website
@@ -222,7 +221,7 @@ npm run deploy
 
 ```bash
 cd site
-npm install
+npm ci
 npm run dev
 ```
 
@@ -262,7 +261,9 @@ npm run deploy:app
 
 - Windows 768 px and wider get a desktop layout: the tabs move into a sidebar (`src/components/app-tabs.web.tsx`), and pages stay centered at up to 800 px, which also suits iPad. SF Symbols only exist on Apple platforms, so the web draws its icons with Ionicons (`src/components/icon.web.tsx`).
 - The build bakes in the `EXPO_PUBLIC_` values: from `.env` on this machine, from the Worker's build variables in Cloudflare. `npm run build:web:release` refuses to build without the ones the web app needs, or with a TMDB token that TMDB rejects (`scripts/check-web-env.mjs`). Anyone can read them in the page source, including the TMDB token.
-- SQLite runs in the browser and needs SharedArrayBuffer, which needs the two Cross-Origin headers in `public/_headers`. The Content-Security-Policy there allows TMDB, TVmaze and the Supabase project: update it if one of them changes, and add the Worker's address once `EXPO_PUBLIC_API_URL` is set.
+- SQLite runs in the browser and needs SharedArrayBuffer, which needs the two Cross-Origin headers in `public/_headers`. The Content-Security-Policy there lists every server the app talks to: update it if one of them changes.
+- Each screen is its own file, downloaded when it's first opened (`asyncRoutes` in `app.json`), and browsers keep those files for a year because their names change with their content. A tab left open over an update can ask for a file that's gone; it then reloads itself once (`src/services/reload.web.ts`).
+- After the first change to a library, the app asks the browser to keep its storage (`src/services/storage.web.ts`).
 - Sign-in comes back to `https://app.episodic.aroncreates.com/auth/callback`, which is one of Supabase's redirect URLs.
 - Checked in Chromium. Safari hasn't been tried yet.
 
@@ -356,6 +357,18 @@ npx supabase config push
 
 ## Checks
 
+Everything at once, in about 15 seconds. Install the Worker's packages first (`npm ci --prefix worker`):
+
+```bash
+npm run check
+```
+
+It runs the types, lint and tests of the app, the Workers' types and tests, the website's tests, a web build with its download size, the rules in `scripts/code-rules.mjs`, the licence list (`docs/THIRD_PARTY.md`) and a secret scan with [TruffleHog](https://github.com/trufflesecurity/trufflehog). The scan is skipped if TruffleHog isn't installed. GitHub Actions runs the same command on every pull request (`.github/workflows/ci.yml`). After changing packages, run `node scripts/third-party.mjs`.
+
+`docs/NON_FUNCTIONAL_REQUIREMENTS.md` lists what the project has to meet and where it stands.
+
+One at a time:
+
 ```bash
 npm run typecheck
 ```
@@ -386,12 +399,12 @@ Each Worker with code answers `GET /health` (and `HEAD`) for a status page: http
 
 - `ok` and `degraded` answer 200, `down` answers 503. Down means a critical check failed and the Worker can't do its main job; degraded means a feature is broken. Alert on the status code, and show `checks` on the page.
 - Checks run in parallel with a 3-second timeout each. Errors are short reasons like `answered 401`; details go to the Worker's logs as `health_check_failed`.
-- Each isolate reuses its last result for 15 seconds, so polling more often than that doesn't reach Supabase, TMDB or GitHub. Once a minute is plenty.
+- Each isolate reuses its last result for 15 seconds, so polling more often than that doesn't reach Supabase or TMDB. Once a minute is plenty.
 - `version` is the deployed version id from the `CF_VERSION_METADATA` binding.
 
 | Worker | Critical | Non-critical |
 |---|---|---|
-| Feedback (`episodic-api`) | required secrets set, TMDB accepts the token | TVmaze, Supabase answers `calendar_feed`, GitHub repository readable, R2 screenshots bucket |
+| Feedback (`episodic-api`) | required secrets set, TMDB accepts the token | TVmaze, Supabase answers `calendar_feed`. Slack isn't tried, because that would post a message |
 | `episodic-push` | D1 answers, VAPID key parses | queue no more than 15 minutes behind, `ALERT_JOB_KEY` and `TMDB_READ_TOKEN` set, Supabase accepts the job key, TMDB |
 | `episodic-calendar` | Supabase answers `calendar_feed` | |
 
@@ -407,6 +420,7 @@ The repository is private on GitHub (`aronbodogai/episodic`). Pushing to `main` 
 | `episodic-calendar` | `worker` | `npm run typecheck && npm test` | `npm run deploy:calendar` | `worker/src/calendar.ts`, its config and test, and `worker/package*.json`, `tsconfig.json` and `worker-configuration.d.ts` |
 
 - The settings live in Cloudflare (each Worker → Settings → Build), not in this repository. Change them there, and keep this table in step.
+- `episodic-api` isn't connected to Workers Builds yet. Deploy it with `npm run deploy` in `worker/`, or connect it with the root directory `worker`, the build command `npm run typecheck && npm test` and the deploy command `npm run deploy`.
 - `episodic-web` gets its `EXPO_PUBLIC_` values from its build variables, the same values as `.env`. `EXPO_PUBLIC_TMDB_READ_TOKEN` is stored there as a secret. It has to be the whole token, about 240 characters, or the build stops.
 - A bad deploy can be undone from the Worker's Deployments tab in Cloudflare, or with `npx wrangler rollback`. The next build from `main` replaces the rollback.
 - Builds deploy with Cloudflare's "Workers Builds" API token, which can deploy Workers but can't reach D1. Database changes still go by hand, before pushing the code that needs them: `npx supabase db push` for Supabase, and `npm run migrate:push` in `worker/` for the push database.
@@ -415,10 +429,10 @@ The repository is private on GitHub (`aronbodogai/episodic`). Pushing to `main` 
 
 ## Local end-to-end run (web)
 
-Runs the real app in a browser against real TMDB data, with feedback going through the local Worker to a fake GitHub, and accounts going to a fake Supabase Auth. Start the servers in separate terminals (or use `.claude/launch.json`):
+Runs the real app in a browser against real TMDB data, with feedback going through the local Worker to a fake Slack, and accounts going to a fake Supabase Auth. Start the servers in separate terminals (or use `.claude/launch.json`):
 
 ```bash
-node worker/scripts/mock-github.mjs
+node worker/scripts/mock-slack.mjs
 ```
 
 ```bash
@@ -433,10 +447,10 @@ node scripts/mock-supabase.mjs
 node scripts/start-web-e2e.mjs
 ```
 
-Then open http://localhost:8081. If 8081 is taken, pass another port, for example `node scripts/start-web-e2e.mjs 8082`. `worker/.dev.vars` (gitignored) holds the local test values. To move a report along, change its issue in the fake GitHub:
+Then open http://localhost:8081. If 8081 is taken, pass another port, for example `node scripts/start-web-e2e.mjs 8082`. `worker/.dev.vars` (gitignored) holds the local test values: `SLACK_WEBHOOK_URL=http://localhost:9999/hook`, and `TMDB_READ_TOKEN`. To see what reached the fake Slack:
 
 ```bash
-curl -X PATCH http://localhost:9999/repos/local/episodic-feedback/issues/1 -d '{"labels":["planned"]}'
+curl http://localhost:9999/_messages
 ```
 
 The fake Supabase keeps users in memory and doesn't send email. To read a sign-up or password code:
@@ -461,7 +475,7 @@ What the web build can't cover: nearby sync, notifications, Sign in with Apple, 
 ## Before Google Play
 
 - [ ] Create the app in the Google Play Console (one-time $25 developer fee) for `com.aroncreates.episodic`.
-- [ ] Fill in Play's Data safety form like the App Store privacy labels, and add Android to the privacy policy: the location permission is only used to find nearby devices for sync on Android 12 and older, and Android backups to Google include the library.
+- [ ] Fill in Play's Data safety form like the App Store privacy labels. The privacy policy covers Android: the location permission is only used to find nearby devices for sync on Android 12 and older, and Android backups to Google include the library.
 - [ ] Test reminders, Google sign-in and nearby sync on real Android devices. Nothing has run on Android hardware yet.
 
 ## Not built yet

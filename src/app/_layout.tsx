@@ -1,7 +1,6 @@
 import {
   DarkTheme,
   DefaultTheme,
-  ErrorBoundary as RouterErrorBoundary,
   Stack,
   ThemeProvider,
   type ErrorBoundaryProps,
@@ -14,6 +13,7 @@ import { Bootstrap } from '@/components/bootstrap';
 import { CloudSync } from '@/components/cloud-sync';
 import { DatabaseGate } from '@/components/database-gate';
 import { DatabaseInUse, isDatabaseInUse, isStorageUnavailable, NoStorage } from '@/components/database-in-use';
+import { ErrorScreen } from '@/components/error-screen';
 import { MenuHost } from '@/components/menu';
 import { SyncIndicator } from '@/components/sync-indicator';
 import { Colors } from '@/constants/theme';
@@ -45,7 +45,7 @@ export function ErrorBoundary(props: ErrorBoundaryProps) {
   if (Platform.OS === 'web' && isStorageUnavailable(props.error)) {
     return <NoStorage onRetry={() => window.location.reload()} />;
   }
-  return <RouterErrorBoundary {...props} />;
+  return <ErrorScreen {...props} />;
 }
 
 export default function RootLayout() {
@@ -84,7 +84,6 @@ export default function RootLayout() {
               </Stack.Protected>
               <Stack.Screen name="title-language" options={{ title: 'Title language' }} />
               <Stack.Screen name="feedback/index" options={{ title: 'Send feedback', presentation: 'modal' }} />
-              <Stack.Screen name="feedback/reports" options={{ title: 'Your reports' }} />
               <Stack.Screen name="about" options={{ title: 'About & credits' }} />
               <Stack.Screen name="auth/index" options={{ title: 'Sign in' }} />
               <Stack.Screen name="auth/email" options={{ title: 'Sign in' }} />

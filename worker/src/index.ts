@@ -1,18 +1,15 @@
 import { revokeWithCode, type AppleConfig } from './apple.ts';
 import { cachedHealth, configured, healthResponse, reachable, runChecks, supabase, tmdb } from './health.ts';
-import { issueBody, issueLabels, issueTitle, LIMITS, parseFeedback, statusFromIssue } from './feedback.ts';
-import { signReport, verifyReport } from './token.ts';
+import { LIMITS, newReportId, parseFeedback, slackMessage } from './feedback.ts';
 
 /**
- * The app's API: turns in-app feedback into GitHub issues, hands out remote config (a rotatable
+ * The app's API: posts in-app feedback to a Slack channel, hands out remote config (a rotatable
  * TMDB token), and revokes Sign in with Apple when someone deletes their account. It never
  * writes to Supabase: /health only checks that the app can reach it.
  *
  * Routes:
  *   GET  /config            remote config for the app
- *   POST /feedback          create a report, returns { number, token }
- *   GET  /feedback/:token   status of one report
- *   GET  /s/:key            a screenshot attached to a report
+ *   POST /feedback          send a report, returns { id }
  *   POST /apple/revoke      revoke Sign in with Apple, given { code } from a fresh sign-in
  *   GET  /health            what the app depends on, for a status page (see health.ts)
  */
@@ -21,21 +18,12 @@ interface RateLimiter {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
-interface ScreenshotStore {
-  put(key: string, value: ArrayBuffer | ArrayBufferView, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
-  get(key: string): Promise<{ body: ReadableStream; httpMetadata?: { contentType?: string } } | null>;
-  head(key: string): Promise<unknown>;
-}
-
 /** The parts of `Env` the handlers use, so tests can pass small fakes. */
 export interface Deps {
-  GITHUB_API_URL: string;
-  GITHUB_REPO: string;
-  GITHUB_TOKEN: string;
-  REPORT_SECRET: string;
+  /** A Slack incoming webhook. Anyone who has it can post to the channel, so it's a secret. */
+  SLACK_WEBHOOK_URL: string;
   TMDB_BASE_URL: string;
   TMDB_READ_TOKEN: string;
-  SCREENSHOTS: ScreenshotStore;
   FEEDBACK_LIMITER: RateLimiter;
   APPLE_CLIENT_ID: string;
   APPLE_TEAM_ID: string;
@@ -93,20 +81,10 @@ async function readLimited(request: Request, max: number): Promise<string | null
   return new TextDecoder().decode(all);
 }
 
-function github(env: Deps, path: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(`${env.GITHUB_API_URL}/repos/${env.GITHUB_REPO}${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'episodic-feedback-worker',
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-    },
-  });
-}
+/** Longest wait for another service. The app gives up after 15 seconds, so answer before that. */
+const UPSTREAM_TIMEOUT_MS = 10_000;
 
-async function createReport(request: Request, env: Deps, origin: string): Promise<Response> {
+async function createReport(request: Request, env: Deps): Promise<Response> {
   const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
   const { success } = await env.FEEDBACK_LIMITER.limit({ key: ip });
   if (!success) return json({ error: 'Too many reports. Try again later.' }, 429);
@@ -123,45 +101,27 @@ async function createReport(request: Request, env: Deps, origin: string): Promis
   if (!parsed.ok) return json({ error: parsed.error }, 400);
   const input = parsed.value;
 
-  let screenshotUrl: string | null = null;
-  if (input.screenshot) {
-    const key = `${crypto.randomUUID()}.${input.screenshot.contentType === 'image/png' ? 'png' : 'jpg'}`;
-    await env.SCREENSHOTS.put(key, input.screenshot.bytes, { httpMetadata: { contentType: input.screenshot.contentType } });
-    screenshotUrl = `${origin}/s/${key}`;
+  const id = newReportId();
+  let failure: number | string | null = null;
+  try {
+    const res = await fetch(env.SLACK_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(slackMessage(id, input)),
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
+    if (!res.ok) failure = res.status;
+    await res.body?.cancel();
+  } catch (error) {
+    // Only the kind of error: its message can hold the webhook's address.
+    failure = error instanceof Error ? error.name : 'unknown';
   }
-
-  const res = await github(env, '/issues', {
-    method: 'POST',
-    body: JSON.stringify({ title: issueTitle(input), body: issueBody(input, screenshotUrl), labels: issueLabels(input) }),
-  });
-  if (!res.ok) {
-    log('github_create_failed', { status: res.status });
-    return json({ error: "Couldn't file the report. Try again later." }, 502);
+  if (failure !== null) {
+    log('slack_post_failed', { reason: failure });
+    return json({ error: "Couldn't send the report. Try again later." }, 502);
   }
-  const issue = (await res.json()) as { number: number };
-  log('report_created', { number: issue.number, type: input.type, screenshot: screenshotUrl !== null });
-  return json({ number: issue.number, token: await signReport(issue.number, env.REPORT_SECRET) }, 201);
-}
-
-async function reportStatus(token: string, env: Deps): Promise<Response> {
-  const number = await verifyReport(token, env.REPORT_SECRET);
-  if (number === null) return json({ error: 'Unknown report.' }, 404);
-  const res = await github(env, `/issues/${number}`);
-  if (!res.ok) {
-    log('github_get_failed', { status: res.status, number });
-    return json({ error: "Couldn't load the report." }, 502);
-  }
-  const issue = (await res.json()) as { state: string; labels: (string | { name?: string })[] };
-  // No caching: people pull to refresh right after a status change.
-  return json(statusFromIssue(issue), 200, { 'Cache-Control': 'no-store' });
-}
-
-async function screenshot(key: string, env: Deps): Promise<Response> {
-  const object = await env.SCREENSHOTS.get(key);
-  if (!object) return json({ error: 'Not found.' }, 404);
-  return new Response(object.body, {
-    headers: { 'Content-Type': object.httpMetadata?.contentType ?? 'application/octet-stream', 'Cache-Control': 'private, max-age=86400' },
-  });
+  log('report_created', { id, type: input.type });
+  return json({ id }, 201);
 }
 
 function appleConfig(env: Deps): AppleConfig | null {
@@ -201,18 +161,16 @@ const fetchNow: typeof fetch = (input, init) => fetch(input, init);
 
 /**
  * TMDB is critical: without it the app has nothing to show. Each of the others breaks one feature:
- * feedback (GitHub, screenshots), air times (TVmaze) or Plus cloud sync (Supabase).
+ * air times (TVmaze) or Plus cloud sync (Supabase).
  */
 export const apiHealth = cachedHealth((env: Deps) =>
   runChecks(
     {
-      secrets: configured(true, { GITHUB_TOKEN: env.GITHUB_TOKEN, REPORT_SECRET: env.REPORT_SECRET, TMDB_READ_TOKEN: env.TMDB_READ_TOKEN }),
+      secrets: configured(true, { SLACK_WEBHOOK_URL: env.SLACK_WEBHOOK_URL, TMDB_READ_TOKEN: env.TMDB_READ_TOKEN }),
       tmdb: tmdb(true, fetchNow, env.TMDB_BASE_URL, env.TMDB_READ_TOKEN),
       tvmaze: reachable(false, fetchNow, `${env.TVMAZE_BASE_URL}/shows/1`),
       supabase: supabase(false, fetchNow, env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
-      // The token can read the feedback repository.
-      github: reachable(false, ((_, init) => github(env, '', init)) as typeof fetch, ''),
-      screenshots: { critical: false, run: async () => void (await env.SCREENSHOTS.head('health-check')) },
+      // Slack has no way to try a webhook without posting, so only its presence is checked, above.
     },
     env.CF_VERSION_METADATA?.id ?? null,
   ),
@@ -229,14 +187,8 @@ export async function handle(request: Request, env: Deps): Promise<Response> {
     if (url.pathname === '/health' && (request.method === 'GET' || request.method === 'HEAD')) {
       return healthResponse(await apiHealth(env), request, CORS);
     }
-    if (url.pathname === '/feedback' && request.method === 'POST') return await createReport(request, env, url.origin);
+    if (url.pathname === '/feedback' && request.method === 'POST') return await createReport(request, env);
     if (url.pathname === '/apple/revoke' && request.method === 'POST') return await revokeApple(request, env);
-
-    const status = /^\/feedback\/([0-9]+\.[A-Za-z0-9_-]+)$/.exec(url.pathname);
-    if (status && request.method === 'GET') return await reportStatus(status[1], env);
-
-    const shot = /^\/s\/([0-9a-f-]{36}\.(?:png|jpg))$/.exec(url.pathname);
-    if (shot && request.method === 'GET') return await screenshot(shot[1], env);
 
     return json({ error: 'Not found.' }, 404);
   } catch (error) {

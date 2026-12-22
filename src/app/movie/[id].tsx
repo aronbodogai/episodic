@@ -6,6 +6,7 @@ import {
   chooseState,
   confirmReminders,
   PlexRow,
+  ReportRow,
   Providers,
   StarRating,
   TitleColumns,
@@ -193,6 +194,7 @@ export default function MovieScreen() {
                 </Group>
               ) : null}
               {whereToWatch}
+              <ReportRow type="movie" tmdbId={tmdbId} name={name} />
             </>
           }
         />
@@ -233,6 +235,8 @@ export default function MovieScreen() {
       {whereToWatch}
 
       {!tracked ? <Button title="Add to watchlist" onPress={() => add(false)} loading={busy} disabled={!name} /> : null}
+
+      <ReportRow type="movie" tmdbId={tmdbId} name={name} />
     </Screen>
   );
 }

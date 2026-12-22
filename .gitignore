@@ -54,3 +54,6 @@ coverage/
 
 # personal Claude Code settings
 .claude/settings.local.json
+
+# tools downloaded for checks
+.tools/

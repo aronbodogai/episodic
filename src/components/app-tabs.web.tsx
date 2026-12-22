@@ -26,7 +26,7 @@ function SidebarBackground() {
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.background }]}>
       <View style={styles.brand}>
-        <Image source={require('@/assets/images/icon.png')} style={styles.brandIcon} accessible={false} />
+        <Image source={require('@/assets/images/icon.png')} style={styles.brandIcon} accessible={false} accessibilityLabel="" />
         <Txt variant="title">Episodic</Txt>
       </View>
     </View>

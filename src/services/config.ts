@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from './http';
 import { kv } from './kv';
 
 /**
@@ -61,7 +62,7 @@ export function tmdbTokenRejected(token: string): string | null {
 export async function loadRemoteConfig(): Promise<void> {
   if (!API_URL) return;
   try {
-    const res = await fetch(`${API_URL}/config`, { headers: { Accept: 'application/json' } });
+    const res = await fetchWithTimeout(`${API_URL}/config`, { headers: { Accept: 'application/json' } });
     if (!res.ok) return;
     const data = (await res.json()) as RemoteConfig;
     remote = {

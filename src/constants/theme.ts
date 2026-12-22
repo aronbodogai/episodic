@@ -17,7 +17,7 @@ export const Colors = {
     line: '#DADDE3',
     tint: '#B0216A',
     onTint: '#FFFFFF',
-    danger: '#C62828',
+    danger: '#C02424',
   },
   dark: {
     text: '#F2F3F5',

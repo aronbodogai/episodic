@@ -49,7 +49,7 @@ function GoogleButton({ onPress, loading, disabled }: { onPress: () => void; loa
         <ActivityIndicator color={colors.text} />
       ) : (
         <>
-          <Image source={require('@/assets/images/google-g.svg')} style={styles.googleLogo} contentFit="contain" />
+          <Image source={require('@/assets/images/google-g.svg')} style={styles.googleLogo} contentFit="contain" accessibilityLabel="" />
           <Text style={[styles.googleText, { color: colors.text }]}>Continue with Google</Text>
         </>
       )}

@@ -34,8 +34,8 @@ export function SyncIndicator({ inHeader = false }: { inHeader?: boolean }) {
       onPress={() => router.push('/sync')}
       accessibilityRole="button"
       accessibilityLabel={`Cloud sync. ${describeSync(status)}`}
-      hitSlop={8}
-      style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center', marginRight: inHeader && Platform.OS === 'web' ? 16 : 0 }}>
+      // 24 wide in the layout, with a 48 wide press area.
+      style={{ width: 48, height: 48, margin: -12, alignItems: 'center', justifyContent: 'center', marginRight: inHeader && Platform.OS === 'web' ? 4 : -12 }}>
       {status.syncing || status.pending ? (
         <ActivityIndicator size="small" color={theme.textSecondary} />
       ) : status.error ? (

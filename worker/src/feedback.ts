@@ -1,7 +1,6 @@
 /** Validation and formatting for reports sent from the app. Pure functions, tested in Node. */
 
 export type FeedbackType = 'bug' | 'idea';
-export type ReportStatus = 'received' | 'planned' | 'fixed' | 'closed';
 
 export interface Diagnostics {
   app: string;
@@ -15,7 +14,8 @@ export interface FeedbackInput {
   text: string;
   email: string | null;
   diagnostics: Diagnostics | null;
-  screenshot: { bytes: Uint8Array<ArrayBuffer>; contentType: 'image/png' | 'image/jpeg' } | null;
+  /** The page the report was started from, like "Severance (tv/95396)". */
+  about: string | null;
 }
 
 export const LIMITS = {
@@ -23,18 +23,10 @@ export const LIMITS = {
   textMax: 4000,
   emailMax: 200,
   fieldMax: 100,
-  screenshotBytes: 1_500_000,
-  /** Whole request body, including the base64 screenshot. */
-  bodyBytes: 2_500_000,
+  aboutMax: 200,
+  /** Whole request body. The longest text, written in JSON as \uXXXX, takes 24,000. */
+  bodyBytes: 32_000,
 } as const;
-
-export function decodeBase64(b64: string): Uint8Array<ArrayBuffer> | null {
-  try {
-    return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  } catch {
-    return null;
-  }
-}
 
 function shortString(value: unknown): string | null {
   return typeof value === 'string' && value.length <= LIMITS.fieldMax ? value : null;
@@ -68,62 +60,68 @@ export function parseFeedback(raw: unknown): { ok: true; value: FeedbackInput } 
     diagnostics = { app, os, device, region };
   }
 
-  let screenshot: FeedbackInput['screenshot'] = null;
-  if (r.screenshot && typeof r.screenshot === 'object') {
-    const s = r.screenshot as Record<string, unknown>;
-    const contentType = s.mimeType === 'image/png' ? 'image/png' : s.mimeType === 'image/jpeg' ? 'image/jpeg' : null;
-    const bytes = typeof s.base64 === 'string' ? decodeBase64(s.base64) : null;
-    if (!contentType || !bytes) return { ok: false, error: 'screenshot must be a PNG or JPEG in base64.' };
-    if (bytes.byteLength > LIMITS.screenshotBytes) return { ok: false, error: 'screenshot is too large.' };
-    screenshot = { bytes, contentType };
+  let about: string | null = null;
+  if (typeof r.about === 'string' && r.about.trim() !== '') {
+    about = r.about.trim();
+    if (about.length > LIMITS.aboutMax) return { ok: false, error: 'about is too long.' };
   }
 
-  return { ok: true, value: { type: r.type, text, email, diagnostics, screenshot } };
+  return { ok: true, value: { type: r.type, text, email, diagnostics, about } };
 }
 
-export function issueTitle(input: Pick<FeedbackInput, 'type' | 'text'>): string {
+const ID_LETTERS = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+/** A report's name, shown to the sender and in Slack, so both can refer to it. */
+export function newReportId(): string {
+  // 30 letters: bytes from 240 up would make some letters likelier than others, so they're drawn again.
+  let id = '';
+  while (id.length < 12) {
+    for (const b of crypto.getRandomValues(new Uint8Array(16))) {
+      if (b < 240 && id.length < 12) id += ID_LETTERS[b % 30];
+    }
+  }
+  return id;
+}
+
+export function reportTitle(input: Pick<FeedbackInput, 'type' | 'text'>): string {
   const firstLine = input.text.split(/\r?\n/)[0] ?? '';
   const short = firstLine.length > 80 ? `${firstLine.slice(0, 77)}...` : firstLine;
   return `[${input.type === 'bug' ? 'Bug' : 'Idea'}] ${short}`;
 }
 
+/** Slack reads <!channel>, <@user> and <links> in message text. These three characters switch that off. */
+function escapeSlack(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function plain(text: string) {
+  return { type: 'section', text: { type: 'plain_text', text, emoji: false } };
+}
+
 /**
- * The person's text goes inside a code fence longer than any backtick run in it,
- * so @mentions, links and markdown in reports can't ping people or inject formatting.
+ * The Slack message for a report. Everything a person wrote sits in plain_text blocks, where Slack
+ * shows mentions, links and formatting as they were typed. docs/SLACK_REPORTS.md describes the
+ * blocks for the bot that reads them, so change both together.
  */
-export function issueBody(input: Omit<FeedbackInput, 'screenshot'>, screenshotUrl: string | null): string {
-  const longestRun = Math.max(0, ...(input.text.match(/`+/g) ?? []).map((run) => run.length));
-  const fence = '`'.repeat(Math.max(3, longestRun + 1));
-  const lines = [fence + 'text', input.text, fence, ''];
+export function slackMessage(id: string, input: FeedbackInput) {
+  const title = reportTitle(input);
+  const facts = [`Report ${id}`];
+  if (input.about) facts.push(`About: ${input.about}`);
   if (input.diagnostics) {
     const d = input.diagnostics;
-    lines.push(`App ${d.app} · ${d.os} · ${d.device} · Region ${d.region}`.replace(/[@<>`]/g, ''), '');
+    facts.push(`App ${d.app} · ${d.os} · ${d.device} · Region ${d.region}`);
   }
-  if (screenshotUrl) lines.push(`Screenshot: ${screenshotUrl}`, '');
-  if (input.email) lines.push(`Reply to: ${input.email.replace(/[<>`]/g, '')}`, '');
-  lines.push('_Sent from the Episodic app._');
-  return lines.join('\n');
-}
-
-export function issueLabels(input: Pick<FeedbackInput, 'type' | 'diagnostics'>): string[] {
-  const labels = [input.type, 'from-app'];
-  const version = input.diagnostics?.app.split(' ')[0];
-  if (version && /^[\w.-]{1,20}$/.test(version)) labels.push(`app-${version}`);
-  return labels;
-}
-
-/**
- * Maps issue state to what the app shows. Add the "planned" label when you plan something,
- * and close fixed issues with "fixed" plus "fixed-in:1.0.2" so people see the version.
- */
-export function statusFromIssue(issue: { state: string; labels: (string | { name?: string })[] }): {
-  status: ReportStatus;
-  fixedIn: string | null;
-} {
-  const names = issue.labels.map((l) => (typeof l === 'string' ? l : (l.name ?? ''))).map((n) => n.toLowerCase());
-  const fixedIn = names.find((n) => n.startsWith('fixed-in:'))?.slice('fixed-in:'.length).trim() || null;
-  if (issue.state === 'closed') {
-    return names.includes('fixed') || fixedIn ? { status: 'fixed', fixedIn } : { status: 'closed', fixedIn: null };
-  }
-  return { status: names.includes('planned') ? 'planned' : 'received', fixedIn: null };
+  if (input.email) facts.push(`Reply to: ${input.email}`);
+  // Slack allows 3,000 characters in a section, and a report can have 4,000.
+  const parts = input.text.match(/[\s\S]{1,2900}/g) ?? [];
+  return {
+    text: escapeSlack(`${title} (${id})`),
+    unfurl_links: false,
+    unfurl_media: false,
+    blocks: [
+      { type: 'header', text: { type: 'plain_text', text: title, emoji: false } },
+      ...parts.map((part) => plain(part)),
+      plain(facts.join('\n')),
+    ],
+  };
 }

@@ -2,9 +2,9 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "mock-github",
+      "name": "mock-slack",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["worker/scripts/mock-github.mjs"],
+      "runtimeArgs": ["worker/scripts/mock-slack.mjs"],
       "port": 9999
     },
     {

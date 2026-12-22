@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useEffectEvent, useState, type Re
 import { loadAccount, type Account } from '@/services/auth';
 import { cachedPlus } from '@/services/cloud-sync';
 import { loadSettings, saveSettings, type Settings } from '@/services/settings';
+import { keepStorage } from '@/services/storage';
 
 interface AppState {
   settings: Settings;
@@ -35,7 +36,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         return next;
       }),
     libraryVersion,
-    libraryChanged: () => setLibraryVersion((v) => v + 1),
+    libraryChanged: () => {
+      setLibraryVersion((v) => v + 1);
+      keepStorage();
+    },
     account,
     setAccount: (next) => {
       setAccount(next);

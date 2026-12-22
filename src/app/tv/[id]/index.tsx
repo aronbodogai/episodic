@@ -2,13 +2,14 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { formatAirTime, formatDay, formatDate, plural, renewalLabel, stateLabel } from '@/components/format';
+import { formatAirTime, formatDay, formatDate, formatTime, plural, renewalLabel, stateLabel } from '@/components/format';
 import { showMenu } from '@/components/menu';
 import { goBack } from '@/components/nav';
 import {
   chooseState,
   confirmReminders,
   PlexRow,
+  ReportRow,
   Providers,
   TitleColumns,
   TitleHeader,
@@ -213,7 +214,7 @@ export default function ShowScreen() {
   const remindRow = tracked ? (
     <ToggleRow
       title="Remind me"
-      subtitle={`In the ${String(settings.digestHour).padStart(2, '0')}:${String(settings.digestMinute).padStart(2, '0')} digest when episodes air`}
+      subtitle={`In the ${formatTime(settings.digestHour, settings.digestMinute)} digest when episodes air`}
       value={tracked.remind}
       onValueChange={setRemind}
     />
@@ -276,6 +277,7 @@ export default function ShowScreen() {
                   </Group>
                 </Section>
               ) : null}
+              <ReportRow type="tv" tmdbId={tmdbId} name={name} />
             </>
           }
         />
@@ -334,6 +336,8 @@ export default function ShowScreen() {
           {tracked && airedCount > 0 ? <ProgressBar value={watchedCount / airedCount} /> : null}
         </Section>
       ) : null}
+
+      <ReportRow type="tv" tmdbId={tmdbId} name={name} />
     </Screen>
   );
 }
