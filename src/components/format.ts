@@ -4,13 +4,15 @@ import { airDay } from '@/core/airtime';
 import { daysBetween, fromDateString } from '@/core/dates';
 import type { Renewal } from '@/core/renewal';
 import type { CatalogEpisode, MediaType, TitleState } from '@/core/types';
+import { isTemporaryLibrary } from '@/data/temporary-library';
 
 /** Where the library lives, for copy like "Your library stays on this iPhone." */
 export const thisDevice =
   Platform.OS === 'web' ? 'this browser' : Platform.OS === 'ios' ? (Platform.isPad ? 'this iPad' : 'this iPhone') : 'this device';
 
-/** "on this iPhone", or "in this browser" on the web. */
-export const onThisDevice = Platform.OS === 'web' ? 'in this browser' : `on ${thisDevice}`;
+/** "on this iPhone", or "in this browser" on the web. A private tab's library goes with the tab. */
+export const onThisDevice = (): string =>
+  Platform.OS !== 'web' ? `on ${thisDevice}` : isTemporaryLibrary() ? 'in this private tab' : 'in this browser';
 
 export function formatDay(date: string, today: string): string {
   const diff = daysBetween(today, date);

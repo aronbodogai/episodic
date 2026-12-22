@@ -27,7 +27,7 @@ export default function SignInScreen() {
     <Screen>
       <View style={{ gap: Spacing.one }}>
         <Txt variant="title">Sign in or create an account</Txt>
-        <Txt color="textSecondary">Free. Your library stays {onThisDevice}; the account only keeps your email address.</Txt>
+        <Txt color="textSecondary">Free. Your library stays {onThisDevice()}; the account only keeps your email address.</Txt>
       </View>
       <SignInOptions onSignedIn={finish} onEmail={() => router.push('/auth/email')} />
     </Screen>

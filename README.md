@@ -264,7 +264,8 @@ npm run deploy:app
 - The build bakes in the `EXPO_PUBLIC_` values: from `.env` on this machine, from the Worker's build variables in Cloudflare. `npm run build:web:release` refuses to build without the ones the web app needs, or with a TMDB token that TMDB rejects (`scripts/check-web-env.mjs`). Anyone can read them in the page source, including the TMDB token.
 - SQLite runs in the browser and needs SharedArrayBuffer, which needs the two Cross-Origin headers in `public/_headers`. The Content-Security-Policy there allows TMDB, TVmaze and the Supabase project: update it if one of them changes, and add the Worker's address once `EXPO_PUBLIC_API_URL` is set.
 - Sign-in comes back to `https://app.episodic.aroncreates.com/auth/callback`, which is one of Supabase's redirect URLs.
-- Checked in Chromium. Safari hasn't been tried yet.
+- Safari's Private Browsing has no private file system, so there the library is a database in memory, with a copy in IndexedDB that survives reloads and goes when the tab closes (`src/data/temporary-library.web.ts`). A screen says so first. It needs `patches/expo-sqlite+57.0.4.patch`, because expo-sqlite otherwise refuses to start without that file system.
+- Checked in Chromium and in Playwright's WebKit on Windows, whose default windows behave like Safari's private ones. Its saved profiles can't run the app, because that build has no synchronous file access. Safari itself hasn't been tried yet.
 
 ### Reminders in the browser
 

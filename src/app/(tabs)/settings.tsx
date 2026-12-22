@@ -27,12 +27,12 @@ export default function SettingsScreen() {
           ) : accountsConfigured() ? (
             <Row
               title="Sign in or create an account"
-              subtitle={`Optional. Your library stays ${onThisDevice}.`}
+              subtitle={`Optional. Your library stays ${onThisDevice()}.`}
               onPress={() => router.push('/auth')}
               chevron
             />
           ) : (
-            <Row title="Guest" subtitle={`Your library is ${onThisDevice}.`} />
+            <Row title="Guest" subtitle={`Your library is ${onThisDevice()}.`} />
           )}
           {PLUS_ENABLED ? <Row title="Plan" value="Free" onPress={() => router.push('/plans')} chevron /> : null}
         </Group>

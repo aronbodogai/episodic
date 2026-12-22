@@ -40,7 +40,7 @@ export default function WelcomeScreen() {
             onPress={() => router.push('/onboarding')}
           />
           <Txt variant="footnote" color="textSecondary" style={styles.center}>
-            Free. Your library stays {onThisDevice}.
+            Free. Your library stays {onThisDevice()}.
           </Txt>
         </View>
       </View>

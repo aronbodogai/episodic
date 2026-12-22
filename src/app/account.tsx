@@ -36,7 +36,7 @@ export default function AccountScreen() {
   const showPasskeys = methods.passkey && passkeysSupported();
 
   async function onSignOut() {
-    if (!(await confirmAction('Sign out?', `Your library stays ${onThisDevice}.`, 'Sign out'))) return;
+    if (!(await confirmAction('Sign out?', `Your library stays ${onThisDevice()}.`, 'Sign out'))) return;
     setBusy(true);
     await unlinkAlerts().catch(() => {});
     await signOut().catch(() => {});
@@ -48,7 +48,7 @@ export default function AccountScreen() {
   async function onDelete() {
     const confirmed = await confirmAction(
       'Delete your account?',
-      `This can't be undone. Your library stays ${onThisDevice}. Export a backup first if you want a copy elsewhere.`,
+      `This can't be undone. Your library stays ${onThisDevice()}. Export a backup first if you want a copy elsewhere.`,
       'Delete account',
       true,
     );
@@ -106,7 +106,7 @@ export default function AccountScreen() {
         </Section>
       ) : null}
 
-      <Section footer={`Your library stays ${onThisDevice} when you sign out.`}>
+      <Section footer={`Your library stays ${onThisDevice()} when you sign out.`}>
         <Group>
           <Row title="Sign out" onPress={onSignOut} disabled={busy} />
         </Group>

@@ -65,7 +65,7 @@ export default function VerifyEmailScreen() {
         <Txt variant="title">Check your email</Txt>
         <Txt color="textSecondary">
           Enter the code we sent to {email}. It can take a minute to arrive. If the email has a link instead, open it{' '}
-          {onThisDevice} to finish.
+          {onThisDevice()} to finish.
         </Txt>
       </View>
       <Field
