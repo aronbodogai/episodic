@@ -125,7 +125,7 @@ export default function ResetPasswordScreen() {
           <Txt color="textSecondary">
             {verified
               ? 'Choose a new password.'
-              : `Enter the code we sent to ${email} and choose a new password. If the email has a link instead, open it ${onThisDevice}.${changing ? '' : " If the address has no account, there's no email."}`}
+              : `Enter the code we sent to ${email} and choose a new password. If the email has a link instead, open it ${onThisDevice()}.${changing ? '' : " If the address has no account, there's no email."}`}
           </Txt>
           <View style={{ gap: Spacing.two }}>
             {verified ? null : (

@@ -20,11 +20,28 @@ export function isStorageUnavailable(error: unknown): boolean {
 /** Can the browser give this page a private file system? Safari's Private Browsing can't. */
 export async function storageAvailable(): Promise<boolean> {
   try {
-    await navigator.storage.getDirectory();
+    const root = await navigator.storage.getDirectory();
+    await root.getDirectoryHandle('storage-check', { create: true });
     return true;
   } catch {
     return false;
   }
+}
+
+/** Shown once per private tab, before the library opens in memory (src/data/temporary-library.web.ts). */
+export function PrivateTab({ onContinue }: { onContinue: () => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.root, { backgroundColor: theme.background }]}>
+      <Txt variant="title" style={styles.center}>
+        {"You're in a private tab"}
+      </Txt>
+      <Txt color="textSecondary" style={styles.center}>
+        {"Episodic works here, but closing this tab deletes your library. To keep it, open Episodic in a normal tab, or export a backup in Settings before you close this one."}
+      </Txt>
+      <Button title="Continue in this tab" onPress={onContinue} style={styles.button} />
+    </View>
+  );
 }
 
 /** Shown on the web when the browser won't store the library, instead of a crash. */

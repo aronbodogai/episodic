@@ -50,8 +50,8 @@ export default function SyncScreen() {
     <Screen>
       <Txt color="textSecondary">
         {plus
-          ? `Your library is ${onThisDevice} and in your account, so every device you sign in on has it.`
-          : `Your library is ${onThisDevice}. Choose how it reaches your other devices.`}
+          ? `Your library is ${onThisDevice()} and in your account, so every device you sign in on has it.`
+          : `Your library is ${onThisDevice()}. Choose how it reaches your other devices.`}
       </Txt>
       <Section>
         <Group>

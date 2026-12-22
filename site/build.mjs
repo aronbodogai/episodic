@@ -34,7 +34,7 @@ const email = config.contactEmail
   ? `<a href="mailto:${escapeHtml(config.contactEmail)}">${escapeHtml(config.contactEmail)}</a>`
   : '<a href="mailto:">[contact email]</a>';
 const getApp = config.appStoreUrl
-  ? `<a class="button button-primary" href="${escapeHtml(config.appStoreUrl)}">Get Episodic for iPhone</a>`
+  ? `<a class="button button-quiet" href="${escapeHtml(config.appStoreUrl)}">Get Episodic for iPhone</a>`
   : '<span class="soon">Coming soon to iPhone and iPad</span>';
 
 /** Page files start with a comment of `key: value` lines: title, description, and optionally robots and sitemap. */

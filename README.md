@@ -265,7 +265,8 @@ npm run deploy:app
 - Each screen is its own file, downloaded when it's first opened (`asyncRoutes` in `app.json`), and browsers keep those files for a year because their names change with their content. A tab left open over an update can ask for a file that's gone; it then reloads itself once (`src/services/reload.web.ts`).
 - After the first change to a library, the app asks the browser to keep its storage (`src/services/storage.web.ts`).
 - Sign-in comes back to `https://app.episodic.aroncreates.com/auth/callback`, which is one of Supabase's redirect URLs.
-- Checked in Chromium. Safari hasn't been tried yet.
+- Safari's Private Browsing has no private file system, so there the library is a database in memory, with a copy in IndexedDB that survives reloads and goes when the tab closes (`src/data/temporary-library.web.ts`). A screen says so first. It needs `patches/expo-sqlite+57.0.7.patch`, because expo-sqlite otherwise refuses to start without that file system.
+- Checked in Chromium and in Playwright's WebKit on Windows, whose default windows behave like Safari's private ones. Its saved profiles can't run the app, because that build has no synchronous file access. Safari itself hasn't been tried yet.
 
 ### Reminders in the browser
 

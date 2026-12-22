@@ -1,0 +1,83 @@
+diff --git a/node_modules/expo-sqlite/web/worker.ts b/node_modules/expo-sqlite/web/worker.ts
+index deaf721..f0f52b2 100644
+--- a/node_modules/expo-sqlite/web/worker.ts
++++ b/node_modules/expo-sqlite/web/worker.ts
+@@ -53,6 +53,8 @@ const MIN_INT32 = -0x80000000;
+ 
+ let _sqlite3: SQLiteAPI | null = null;
+ let _vfs: AccessHandlePoolVFS | null = null;
++/** Why the persistent VFS isn't there, as in Safari's Private Browsing. In-memory databases still work. */
++let _vfsError: unknown = null;
+ let _vfsMemory: MemoryVFS | null = null;
+ 
+ const databaseIdMap = new Map<number, DatabaseEntity>();
+@@ -263,9 +265,9 @@ async function closeDatabase(nativeDatabaseId: number) {
+ }
+ 
+ async function deleteDatabase(databasePath: string): Promise<void> {
+-  const { vfs } = await maybeInitAsync();
++  await maybeInitAsync();
+   if (databasePath !== ':memory:') {
+-    vfs.jDelete(databasePath, 0 /* unused arg for AccessHandlePoolVFS */);
++    requirePersistentVfs().jDelete(databasePath, 0 /* unused arg for AccessHandlePoolVFS */);
+   }
+ }
+ 
+@@ -402,6 +404,7 @@ async function openDatabase(
+     }
+ 
+     const flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE;
++    if (databasePath !== ':memory:') requirePersistentVfs();
+     const vfsName = databasePath === ':memory:' ? VFS_NAME_MEMORY : VFS_NAME_PERSISTENT;
+     pointer = await sqlite3.open_v2(databasePath, flags, vfsName);
+   }
+@@ -772,9 +775,16 @@ async function maybeFinalizeAllStatements(nativeDatabaseId: number) {
+   if (error) throw error;
+ }
+ 
++function requirePersistentVfs(): AccessHandlePoolVFS {
++  if (_vfs == null) {
++    throw _vfsError ?? new Error('Failed to initialize AccessHandlePoolVFS');
++  }
++  return _vfs;
++}
++
+ async function maybeInitAsync(): Promise<{
+   sqlite3: SQLiteAPI;
+-  vfs: AccessHandlePoolVFS;
++  vfs: AccessHandlePoolVFS | null;
+   vfsMemory: MemoryVFS;
+ }> {
+   if (!_sqlite3) {
+@@ -787,12 +797,15 @@ async function maybeInitAsync(): Promise<{
+     }
+ 
+     if (_vfs == null) {
+-      _vfs = await AccessHandlePoolVFS.create(VFS_NAME_PERSISTENT, module);
+-      if (_vfs == null) {
+-        throw new Error('Failed to initialize AccessHandlePoolVFS');
++      try {
++        _vfs = await AccessHandlePoolVFS.create(VFS_NAME_PERSISTENT, module);
++      } catch (e) {
++        _vfsError = e;
+       }
+     }
+-    _sqlite3.vfs_register(_vfs, true);
++    if (_vfs != null) {
++      _sqlite3.vfs_register(_vfs, true);
++    }
+ 
+     if (_vfsMemory == null) {
+       _vfsMemory = await MemoryVFS.create(VFS_NAME_MEMORY, module);
+@@ -800,9 +813,9 @@ async function maybeInitAsync(): Promise<{
+         throw new Error('Failed to initialize MemoryVFS');
+       }
+     }
+-    _sqlite3.vfs_register(_vfsMemory, false);
++    _sqlite3.vfs_register(_vfsMemory, _vfs == null);
+   }
+-  if (_vfs == null || _vfsMemory == null) {
++  if (_vfsMemory == null) {
+     throw new Error('Invalid VFS state');
+   }
+   return { sqlite3: _sqlite3, vfs: _vfs, vfsMemory: _vfsMemory };

@@ -6,7 +6,6 @@ import {
   type ErrorBoundaryProps,
 } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { SQLiteProvider } from 'expo-sqlite';
 import { Platform, useColorScheme } from 'react-native';
 
 import { Bootstrap } from '@/components/bootstrap';
@@ -15,10 +14,10 @@ import { DatabaseGate } from '@/components/database-gate';
 import { DatabaseInUse, isDatabaseInUse, isStorageUnavailable, NoStorage } from '@/components/database-in-use';
 import { ErrorScreen } from '@/components/error-screen';
 import { HomeButton } from '@/components/home-button';
+import { LibraryDatabase, TemporaryLibrarySaver } from '@/components/library-database';
 import { MenuHost } from '@/components/menu';
 import { SyncIndicator } from '@/components/sync-indicator';
 import { Colors } from '@/constants/theme';
-import { DATABASE_NAME, migrateDb } from '@/data/db';
 import { PLEX_ENABLED, PLUS_ENABLED } from '@/services/config';
 import { configureNotificationHandler } from '@/services/reminders';
 import { AppStateProvider } from '@/state/app-state';
@@ -67,9 +66,10 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={{ ...navTheme, colors: { ...navTheme.colors, primary: colors.tint, background: colors.background } }}>
       <DatabaseGate>
-        <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDb}>
+        <LibraryDatabase>
           <AppStateProvider>
             <Bootstrap />
+            <TemporaryLibrarySaver />
             <CloudSync />
             <MenuHost />
             <Stack
@@ -109,7 +109,7 @@ export default function RootLayout() {
               <Stack.Screen name="passkeys" options={{ title: 'Passkeys' }} />
             </Stack>
           </AppStateProvider>
-        </SQLiteProvider>
+        </LibraryDatabase>
       </DatabaseGate>
     </ThemeProvider>
   );
