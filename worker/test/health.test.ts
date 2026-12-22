@@ -86,14 +86,10 @@ describe('cachedHealth', () => {
 describe('GET /health on the API', () => {
   function env(overrides: Partial<Deps> = {}): Deps {
     return {
-      GITHUB_API_URL: 'https://api.github.com',
-      GITHUB_REPO: 'me/feedback',
-      GITHUB_TOKEN: 'gh-token',
-      REPORT_SECRET: 'report-secret',
+      SLACK_WEBHOOK_URL: 'https://hooks.slack.test/services/T/B/hook-secret',
       TMDB_BASE_URL: 'https://api.themoviedb.org/3',
       TMDB_READ_TOKEN: 'tmdb-token',
       FEEDBACK_LIMITER: { limit: async () => ({ success: true }) },
-      SCREENSHOTS: { put: async () => null, get: async () => null, head: async () => null },
       APPLE_CLIENT_ID: 'com.aroncreates.episodic',
       APPLE_TEAM_ID: '',
       APPLE_KEY_ID: '',
@@ -124,23 +120,21 @@ describe('GET /health on the API', () => {
     const report = await body(res);
     assert.equal(report.status, 'ok');
     assert.equal(report.version, 'version-1');
-    assert.deepEqual(Object.keys(report.checks).sort(), ['github', 'screenshots', 'secrets', 'supabase', 'tmdb', 'tvmaze']);
+    assert.deepEqual(Object.keys(report.checks).sort(), ['secrets', 'supabase', 'tmdb', 'tvmaze']);
     assert.deepEqual(calls.map((c) => c.url).sort(), [
-      'https://api.github.com/repos/me/feedback',
       'https://api.themoviedb.org/3/configuration',
       'https://api.tvmaze.com/shows/1',
       'https://project.supabase.co/rest/v1/rpc/calendar_feed',
     ]);
   });
 
-  it('answers 200 and degraded when only TVmaze, GitHub or the screenshot bucket fails', async () => {
-    answerWith((url) => (url.includes('tvmaze') || url.includes('github') ? new Response('nope', { status: 500 }) : healthy(url, {})));
-    const res = await handle(get(), env({ SCREENSHOTS: { put: async () => null, get: async () => null, head: async () => Promise.reject(new Error('R2 down')) } }));
+  it('answers 200 and degraded when only TVmaze fails', async () => {
+    answerWith((url) => (url.includes('tvmaze') ? new Response('nope', { status: 500 }) : healthy(url, {})));
+    const res = await handle(get(), env());
     assert.equal(res.status, 200);
     const report = await body(res);
     assert.equal(report.status, 'degraded');
     assert.equal(report.checks.tvmaze.error, 'answered 500');
-    assert.equal(report.checks.screenshots.error, 'check failed');
     assert.equal(report.checks.tmdb.status, 'ok');
   });
 
@@ -151,14 +145,14 @@ describe('GET /health on the API', () => {
     const report = await body(res);
     assert.equal(report.status, 'down');
     assert.equal(report.checks.tmdb.error, 'answered 401');
-    assert.doesNotMatch(JSON.stringify(report), /tmdb-token|gh-token|report-secret|Invalid API key/);
+    assert.doesNotMatch(JSON.stringify(report), /tmdb-token|hook-secret|Invalid API key/);
   });
 
   it('answers 503 when a required secret is missing, without naming it', async () => {
     answerWith(healthy);
-    const report = await body(await handle(get(), env({ REPORT_SECRET: '' })));
+    const report = await body(await handle(get(), env({ SLACK_WEBHOOK_URL: '' })));
     assert.equal(report.status, 'down');
-    assert.equal(report.checks.secrets.error, '1 of 3 not set');
+    assert.equal(report.checks.secrets.error, '1 of 2 not set');
   });
 
   it('answers 503 when TMDB is unreachable', async () => {
@@ -174,7 +168,7 @@ describe('GET /health on the API', () => {
     const head = await handle(get('HEAD'), env());
     assert.equal(head.status, 200);
     assert.equal(await head.text(), '');
-    assert.equal(calls.length, 4);
+    assert.equal(calls.length, 3);
   });
 });
 

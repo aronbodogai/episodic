@@ -289,7 +289,7 @@ const alertDeps = (env: PushEnv): AlertDeps => ({
   TMDB_READ_TOKEN: env.TMDB_READ_TOKEN,
   STATES: d1ShowStates(env.DB),
   STORE: d1Store(env.DB),
-  fetch: (input, init) => fetch(input, init),
+  fetch: (input, init) => fetch(input, { signal: AbortSignal.timeout(10_000), ...init }),
 });
 
 const deps = (env: PushEnv): PushDeps => ({
@@ -297,7 +297,7 @@ const deps = (env: PushEnv): PushDeps => ({
   VAPID_PRIVATE_KEY: env.VAPID_PRIVATE_KEY,
   VAPID_SUBJECT: env.VAPID_SUBJECT,
   PUSH_LIMITER: env.PUSH_LIMITER,
-  fetch: (input, init) => fetch(input, init),
+  fetch: (input, init) => fetch(input, { signal: AbortSignal.timeout(10_000), ...init }),
   forgetTarget: (endpoint) => forgetTarget(alertDeps(env), endpoint),
   health: () => pushHealth(env),
 });

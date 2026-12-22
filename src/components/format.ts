@@ -52,8 +52,9 @@ export function renewalLabel(r: Renewal): string | null {
   }
 }
 
+/** A time of day in the device's clock style, like "21:00" or "9:00 PM". */
 export function formatTime(hour: number, minute: number): string {
-  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+  return new Date(2026, 0, 1, hour, minute).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 
 export function stateLabel(state: TitleState, type: MediaType): string {

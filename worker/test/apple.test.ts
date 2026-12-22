@@ -23,14 +23,10 @@ const decode = (part: string) => JSON.parse(new TextDecoder().decode(fromBase64u
 
 function fakeEnv(overrides: { allow?: boolean; privateKey?: string | null } = {}): Deps {
   return {
-    GITHUB_API_URL: 'https://api.github.com',
-    GITHUB_REPO: 'me/feedback',
-    GITHUB_TOKEN: 'gh-token',
-    REPORT_SECRET: 'report-secret',
+    SLACK_WEBHOOK_URL: 'https://slack.test/hook',
     TMDB_BASE_URL: 'https://api.themoviedb.org/3',
     TMDB_READ_TOKEN: 'tmdb-token',
     FEEDBACK_LIMITER: { limit: async () => ({ success: true }) },
-    SCREENSHOTS: { put: async () => null, get: async () => null },
     APPLE_CLIENT_ID: 'com.aroncreates.episodic',
     APPLE_TEAM_ID: 'TEAM123456',
     APPLE_KEY_ID: 'KEY1234567',

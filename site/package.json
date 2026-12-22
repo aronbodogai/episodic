@@ -11,6 +11,6 @@
     "deploy:app": "npm --prefix .. run build:web:release && wrangler deploy --config app.wrangler.jsonc"
   },
   "devDependencies": {
-    "wrangler": "^4.147.0"
+    "wrangler": "^4.177.0"
   }
 }

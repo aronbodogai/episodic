@@ -26,6 +26,9 @@ import { posterUrl } from '@/tmdb/images';
 
 export { Icon };
 
+/** The smallest press area, in points: Apple asks for 44, Android for 48. */
+const MIN_TARGET = Platform.OS === 'android' ? 48 : 44;
+
 type Variant = 'largeTitle' | 'title' | 'headline' | 'body' | 'subhead' | 'footnote' | 'caption' | 'mono';
 
 const TYPE: Record<Variant, TextStyle> = {
@@ -217,7 +220,7 @@ export function Row({
   );
   return (
     <View ref={tooltip} style={[styles.row, (disabled || dimmed) && { opacity: 0.45 }]}>
-      {interactiveLeft ? left : null}
+      {interactiveLeft && left ? <View style={styles.rowSide}>{left}</View> : null}
       {onPress || onLongPress ? (
         <Pressable
           onPress={onPress}
@@ -230,7 +233,7 @@ export function Row({
       ) : (
         <View style={styles.rowMain}>{body}</View>
       )}
-      {right}
+      {right ? <View style={styles.rowSide}>{right}</View> : null}
     </View>
   );
 }
@@ -258,25 +261,27 @@ export function Button({
   const theme = useTheme();
   const filled = variant === 'primary';
   const color = filled ? theme.onTint : variant === 'danger' ? theme.danger : (tint ?? theme.tint);
+  const look = (pressed: boolean) => [
+    styles.button,
+    small && styles.buttonSmall,
+    filled && { backgroundColor: theme.tint },
+    variant === 'secondary' && { borderWidth: 1.5, borderColor: color },
+    variant === 'danger' && { borderWidth: 1.5, borderColor: theme.danger },
+    (pressed || disabled) && { opacity: disabled ? 0.4 : 0.7 },
+  ];
+  const label = loading ? (
+    <ActivityIndicator color={color} />
+  ) : (
+    <Text style={[TYPE.headline, small && { fontSize: 14 }, { color }]}>{title}</Text>
+  );
+  // A small button is drawn 36 high inside a 44 high press area. Not `hitSlop`: the web ignores it.
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled || loading}
       accessibilityRole="button"
-      style={({ pressed }) => [
-        styles.button,
-        small && styles.buttonSmall,
-        filled && { backgroundColor: theme.tint },
-        variant === 'secondary' && { borderWidth: 1.5, borderColor: color },
-        variant === 'danger' && { borderWidth: 1.5, borderColor: theme.danger },
-        (pressed || disabled) && { opacity: disabled ? 0.4 : 0.7 },
-        style,
-      ]}>
-      {loading ? (
-        <ActivityIndicator color={color} />
-      ) : (
-        <Text style={[TYPE.headline, small && { fontSize: 14 }, { color }]}>{title}</Text>
-      )}
+      style={({ pressed }) => (small ? [styles.smallTarget, style] : [look(pressed), style])}>
+      {small ? ({ pressed }) => <View style={look(pressed)}>{label}</View> : label}
     </Pressable>
   );
 }
@@ -322,6 +327,9 @@ export function Poster({ path, width = 46, title }: { path: string | null | unde
       style={[size, { backgroundColor: theme.backgroundSelected }]}
       contentFit="cover"
       transition={150}
+      // The title is always written next to the poster, so a screen reader would say it twice.
+      // `alt` itself is ignored by expo-image on the web.
+      accessibilityLabel=""
       accessibilityIgnoresInvertColors
     />
   );
@@ -353,16 +361,19 @@ export function CheckCircle({
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={8}
       accessibilityRole="checkbox"
       aria-checked={checked}
       accessibilityLabel={label}
-      style={[
-        styles.check,
-        { width: size, height: size, borderRadius: size / 2, borderColor: checked ? theme.tint : theme.textSecondary },
-        checked && { backgroundColor: theme.tint },
-      ]}>
-      {checked ? <Icon name="checkmark" size={size * 0.5} color="onTint" /> : null}
+      // Room for a finger around the circle, taken back by the margin so nothing moves.
+      style={{ padding: (MIN_TARGET - size) / 2, margin: (size - MIN_TARGET) / 2 }}>
+      <View
+        style={[
+          styles.check,
+          { width: size, height: size, borderRadius: size / 2, borderColor: checked ? theme.tint : theme.textSecondary },
+          checked && { backgroundColor: theme.tint },
+        ]}>
+        {checked ? <Icon name="checkmark" size={size * 0.5} color="onTint" /> : null}
+      </View>
     </Pressable>
   );
 }
@@ -502,8 +513,10 @@ const styles = StyleSheet.create({
   sectionTitle: { paddingHorizontal: Spacing.one },
   sectionFooter: { paddingHorizontal: Spacing.one },
   group: { borderRadius: 14, paddingHorizontal: Spacing.three, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, minHeight: 48 },
-  rowMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  // The padding is inside rowMain, so the whole height of a row takes presses, not only its text.
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rowMain: { flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  rowSide: { paddingVertical: 12 },
   button: {
     minHeight: 48,
     borderRadius: 12,
@@ -511,7 +524,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonSmall: { minHeight: 34, borderRadius: 9, paddingHorizontal: 12 },
+  smallTarget: { paddingVertical: 4, marginVertical: -4 },
+  buttonSmall: { minHeight: 36, borderRadius: 9, paddingHorizontal: 12 },
   pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1, alignSelf: 'flex-start' },
   badge: { borderWidth: 1, borderRadius: 4, paddingHorizontal: 4, paddingVertical: 1 },
   badgeText: { fontSize: 9, fontWeight: '800', letterSpacing: 0.6, fontFamily: Fonts?.mono },
@@ -519,7 +533,7 @@ const styles = StyleSheet.create({
   bar: { height: 4, borderRadius: 2, overflow: 'hidden' },
   check: { borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   segmented: { flexDirection: 'row', borderRadius: 10, padding: 3, gap: 3 },
-  segment: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 8 },
+  segment: { flex: 1, alignItems: 'center', minHeight: 44, justifyContent: 'center', borderRadius: 8 },
   field: { borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
   empty: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.five, paddingHorizontal: Spacing.four },
   notice: { borderWidth: 1, borderRadius: 12, padding: 12 },

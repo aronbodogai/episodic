@@ -19,6 +19,9 @@ const REQUIRED = [
   'EXPO_PUBLIC_SUPPORT_URL',
 ];
 
+// The app works without these, minus a feature.
+const OPTIONAL = { EXPO_PUBLIC_API_URL: 'Send feedback stays hidden' };
+
 // Values already in the environment win, then the first file that sets them, like Expo.
 for (const file of ['.env.production.local', '.env.local', '.env.production', '.env']) {
   const path = join(root, file);
@@ -30,6 +33,10 @@ if (missing.length > 0) {
   console.error(`The web app can't be built for release without: ${missing.join(', ')}.`);
   console.error('Add them to .env, or to the build variables of the episodic-web Worker in Cloudflare.');
   process.exit(1);
+}
+
+for (const [name, effect] of Object.entries(OPTIONAL)) {
+  if (!process.env[name]?.trim()) console.warn(`${name} isn't set: ${effect}.`);
 }
 
 // Every screen loads from TMDB, so a bad token ships an app that shows nothing. The API Read Access
