@@ -14,6 +14,7 @@ import { CloudSync } from '@/components/cloud-sync';
 import { DatabaseGate } from '@/components/database-gate';
 import { DatabaseInUse, isDatabaseInUse, isStorageUnavailable, NoStorage } from '@/components/database-in-use';
 import { ErrorScreen } from '@/components/error-screen';
+import { HomeButton } from '@/components/home-button';
 import { MenuHost } from '@/components/menu';
 import { SyncIndicator } from '@/components/sync-indicator';
 import { Colors } from '@/constants/theme';
@@ -24,9 +25,19 @@ import { AppStateProvider } from '@/state/app-state';
 
 /**
  * Keeps the tabs under any screen opened directly (a refreshed or shared web URL), so it still
- * has a back button.
+ * has a back button. The released web app loads each screen separately (asyncRoutes in app.json),
+ * and there Expo Router can't read this in time, so `homeButton` below stands in.
  */
 export const unstable_settings = { anchor: '(tabs)' };
+
+/** Screens that move on by themselves, so a way out of them would only confuse. */
+const NO_HOME_BUTTON = ['onboarding', 'auth/callback'];
+
+/** Gives the first screen of the stack a way to the tabs when they aren't under it. */
+function homeButton(name: string, isFirst: boolean) {
+  const needed = Platform.OS === 'web' && isFirst && !NO_HOME_BUTTON.includes(name);
+  return needed ? { headerLeft: () => <HomeButton /> } : {};
+}
 
 SplashScreen.preventAutoHideAsync();
 configureNotificationHandler();
@@ -61,7 +72,11 @@ export default function RootLayout() {
             <Bootstrap />
             <CloudSync />
             <MenuHost />
-            <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
+            <Stack
+              screenOptions={({ navigation, route }) => ({
+                headerBackButtonDisplayMode: 'minimal',
+                ...homeButton(route.name, navigation.getState().routes[0]?.key === route.key),
+              })}>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />
               <Stack.Screen name="onboarding" options={{ title: 'Pick shows' }} />
