@@ -20,14 +20,17 @@
     "SUPABASE_URL": "https://mtrtdavjczenjkugkplp.supabase.co",
     // Public: the same key the app ships with (EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY).
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_gbNBFdX27JpX7onCG0ohiA_MN03Mg8k",
-    "TVMAZE_BASE_URL": "https://api.tvmaze.com"
+    "TVMAZE_BASE_URL": "https://api.tvmaze.com",
+    // The Slack bot's fixes arrive here as pull requests (src/slack.ts).
+    "REPOSITORY": "aronbodogai/episodic"
   },
   // The deployed version's id, shown by /health.
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
   // Set each with `npx wrangler secret put <NAME>`; never commit them. APPLE_PRIVATE_KEY is
   // optional, so it isn't listed: the Worker runs without Sign in with Apple. Deploys keep it
   // anyway, but `wrangler dev` only reads listed secrets from .dev.vars, so to try
-  // /apple/revoke locally, add it here for that run.
+  // /apple/revoke locally, add it here for that run. The same goes for the Slack bot's secrets,
+  // which docs/SLACK_REPORTS.md lists: without them the bot is off.
   "secrets": {
     "required": ["SLACK_WEBHOOK_URL", "TMDB_READ_TOKEN"]
   },

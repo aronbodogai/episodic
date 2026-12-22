@@ -58,7 +58,7 @@ Draft for review, 2026-12-22. It adapts the requirements of the party game templ
 | NFR-SEC-1 | Only your own data | An account can read and change only its own rows, and only with Plus | Tests as a second user, a free user and signed out, against a local Supabase | Template | Partly: row level security is on every table; there are no tests |
 | NFR-SEC-3 | Tokens | Links that grant access hold ≥ 122 random bits and can be replaced; sign-in uses PKCE; phones keep the session in the system keychain | Code review | Template | Met in code: the session is in the keychain on iOS and encrypted with the Keystore on Android (`session-storage.ts`, tested). Not tried on a device |
 | NFR-SEC-5 | Secrets | Only in ignored files or in Cloudflare, Supabase and EAS secrets | Secret scan locally and in CI | Template | Met: `npm run check` scans the files, and every pull request does too; a scan of the full Git history on 2026-12-22 found none |
-| NFR-SEC-6 | Personal data | The privacy policy matches what the app does. No trackers in the phone apps. The free library never leaves the device unless its owner moves it | Compare the policy with the network traffic before each release | Template | Met on paper: the policy covers Android and Slack. Compare it with real traffic before a release |
+| NFR-SEC-6 | Personal data | The privacy policy matches what the app does. No trackers in the phone apps. The free library never leaves the device unless its owner moves it | Compare the policy with the network traffic before each release | Template | Met on paper: the policy covers Android, Slack and Claude. Compare it with real traffic before a release |
 | NFR-SEC-7 | Spam limits | Every public endpoint that writes is limited per address: 5 reports, 5 Apple revocations and 30 schedule changes a minute | Worker tests | Template | Met in code |
 | NFR-SEC-8 | Content security policy | The web app and website may only reach the hosts they need | Response headers | AnalyzeForever | Met: checked on the live sites |
 | NFR-SEC-9 | Outside text | Text from services, imports and people is never rendered as HTML | Search check in the quality gate | AnalyzeForever | Met: `code-rules.mjs` checks it |
@@ -108,7 +108,7 @@ Draft for review, 2026-12-22. It adapts the requirements of the party game templ
 | NFR-OBS-5 | Crash reports | Crashes in released phone apps are visible to the owner, without personal data | Crash a test build | New | Partly: Apple and Google collect some; nothing of our own |
 | NFR-REP-1 | Report where it happens | "Report a problem" is also on show and movie pages, and carries the title, screen and app version | Send one and reproduce it from the report alone | AnalyzeForever | Built and live for the web app; the phone apps hide it until `EXPO_PUBLIC_API_URL` is set in EAS |
 | NFR-REP-2 | Reports are not lost | A report that cannot be sent stays on the device and can be sent again | Send while offline | AnalyzeForever | Met: the text is kept until it is sent, also after closing the form |
-| NFR-REP-6 | A person decides | Reports go to a private Slack channel, where a bot may read them; nothing changes the app without a reviewed pull request | Review access | AnalyzeForever | Partly: the reports only reach Slack. The bot does not exist yet; `SLACK_REPORTS.md` has its rules |
+| NFR-REP-6 | A person decides | Reports go to a private Slack channel, where a bot has Claude look into them; nothing changes the app without a reviewed pull request | Review access | AnalyzeForever | Partly: the bot is built and tested against a fake Slack, not set up yet. A fix starts only on the owner's ✅ and arrives as a pull request, but `main` has no branch protection, so that rule is an instruction to Claude, not a lock (`SLACK_REPORTS.md`) |
 
 ## Agent access (when the MCP server ships)
 
@@ -153,4 +153,4 @@ GitHub offers branch protection for this private repository only on a paid plan,
 ## Left out
 
 - **From the party game template:** rooms, seats, TVs, timers, bots, narration, the animated walkthrough, translations, seeded randomness and offline LAN play. There is no multiplayer game here, and the app is in English only.
-- **From AnalyzeForever:** Warcraft Logs access, the 3D replay, game data, and the automatic path from a report to a proposed fix. That last one can be added once reports arrive (NFR-REP-1).
+- **From AnalyzeForever:** Warcraft Logs access, the 3D replay and game data.

@@ -1,9 +1,10 @@
 import { revokeWithCode, type AppleConfig } from './apple.ts';
 import { cachedHealth, configured, healthResponse, reachable, runChecks, supabase, tmdb } from './health.ts';
 import { LIMITS, newReportId, parseFeedback, slackMessage } from './feedback.ts';
+import { MAX_ANSWER, MAX_EVENT, takeAnswer, takeEvent, type SlackDeps } from './slack.ts';
 
 /**
- * The app's API: posts in-app feedback to a Slack channel, hands out remote config (a rotatable
+ * The app's API: posts in-app feedback to a Slack channel, runs the bot that answers it there, hands out remote config (a rotatable
  * TMDB token), and revokes Sign in with Apple when someone deletes their account. It never
  * writes to Supabase: /health only checks that the app can reach it.
  *
@@ -11,6 +12,8 @@ import { LIMITS, newReportId, parseFeedback, slackMessage } from './feedback.ts'
  *   GET  /config            remote config for the app
  *   POST /feedback          send a report, returns { id }
  *   POST /apple/revoke      revoke Sign in with Apple, given { code } from a fresh sign-in
+ *   POST /slack/events      what Slack tells the bot (see slack.ts)
+ *   POST /slack/answer      what a Claude run found out
  *   GET  /health            what the app depends on, for a status page (see health.ts)
  */
 
@@ -19,7 +22,7 @@ interface RateLimiter {
 }
 
 /** The parts of `Env` the handlers use, so tests can pass small fakes. */
-export interface Deps {
+export interface Deps extends SlackDeps {
   /** A Slack incoming webhook. Anyone who has it can post to the channel, so it's a secret. */
   SLACK_WEBHOOK_URL: string;
   TMDB_BASE_URL: string;
@@ -176,7 +179,7 @@ export const apiHealth = cachedHealth((env: Deps) =>
   ),
 );
 
-export async function handle(request: Request, env: Deps): Promise<Response> {
+export async function handle(request: Request, env: Deps, later: (work: Promise<unknown>) => void): Promise<Response> {
   const url = new URL(request.url);
   try {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
@@ -189,6 +192,14 @@ export async function handle(request: Request, env: Deps): Promise<Response> {
     }
     if (url.pathname === '/feedback' && request.method === 'POST') return await createReport(request, env);
     if (url.pathname === '/apple/revoke' && request.method === 'POST') return await revokeApple(request, env);
+    if (url.pathname === '/slack/events' && request.method === 'POST') {
+      const body = await readLimited(request, MAX_EVENT);
+      return body === null ? json({ error: 'Event is too large.' }, 413) : await takeEvent(request, body, env, later);
+    }
+    if (url.pathname === '/slack/answer' && request.method === 'POST') {
+      const body = await readLimited(request, MAX_ANSWER);
+      return body === null ? json({ error: 'The answer is too large.' }, 413) : await takeAnswer(body, env);
+    }
 
     return json({ error: 'Not found.' }, 404);
   } catch (error) {
@@ -198,5 +209,5 @@ export async function handle(request: Request, env: Deps): Promise<Response> {
 }
 
 export default {
-  fetch: (request, env) => handle(request, env),
+  fetch: (request, env, ctx) => handle(request, env, (work) => ctx.waitUntil(work)),
 } satisfies ExportedHandler<Env>;
