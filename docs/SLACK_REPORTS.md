@@ -108,4 +108,5 @@ If nothing happens, look at the Worker's logs: `claude_start_failed`, `slack_eve
 - Only the owner's ✅ on an answer the bot itself posted starts a fix.
 - Email addresses are removed before Claude gets a report.
 - What a run writes can't mention anyone or hide a link in Slack, and only a pull request in this repository is accepted as a fix.
-- **Nothing on GitHub stops a run from pushing to `main`, which would publish it.** The prompts forbid it, and Claude's runs push to `claude/…` branches unless told otherwise, but those are not locks. A real lock is a branch ruleset that requires a pull request, which GitHub offers for private repositories only on a paid plan. It works only if the connected GitHub account can't bypass it.
+- `main` is protected: GitHub refuses a direct push, so a run can't publish that way. No reviewer is required, so a run that may use the owner's GitHub account could still merge its own pull request once the check passes. The prompts forbid it, but that is not a lock.
+- **The report form has no CAPTCHA yet** (NFR-SEC-12). Someone determined could flood the channel and use up Claude runs. If that happens, delete the first task's token.
