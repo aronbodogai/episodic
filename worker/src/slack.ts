@@ -50,6 +50,7 @@ interface Message {
   app_id?: string;
   bot_profile?: { app_id?: string };
   blocks?: { type?: string; text?: { text?: string } }[];
+  reactions?: { name?: string }[];
 }
 
 interface Reaction {
@@ -63,12 +64,17 @@ interface Reaction {
 const STARTED = 'eyes';
 const FIXING = 'hammer_and_wrench';
 const ANSWERED = 'speech_balloon';
+const LIMITED = 'hourglass_flowing_sand';
 /** The owner's. */
 const APPROVE = 'white_check_mark';
 const RETRY = 'repeat';
 
 export const MAX_EVENT = 200_000;
 export const MAX_ANSWER = 20_000;
+/** Reports from the app that may start Claude in 24 hours (NFR-SEC-12). The owner's 🔁 starts more. */
+export const DAILY_RUNS = 20;
+/** Slack's own maximum for one page of messages. */
+const PAGE = 999;
 const MAX_TEXT = 2500;
 /** Claude accepts 65,536 characters. The rest is for the key and the findings. */
 const MAX_REPORT = 55_000;
@@ -159,6 +165,14 @@ async function readMessage(env: SlackDeps, ts: string): Promise<Message | null> 
   return messages?.find((m) => m.ts === ts) ?? null;
 }
 
+/** Whether more messages than allowed got 👀 in the last 24 hours. Slack is the only memory, so it's counted there. */
+async function overLimit(env: SlackDeps): Promise<boolean> {
+  const oldest = String(Math.floor(Date.now() / 1000) - 86_400);
+  const { messages = [] } = await slack<{ messages?: Message[] }>(env, 'conversations.history', { oldest, limit: String(PAGE) });
+  // A full page means a flood, and the messages with 👀 may be on the next one.
+  return messages.length >= PAGE || messages.filter((m) => m.reactions?.some((r) => r.name === STARTED)).length > DAILY_RUNS;
+}
+
 const isReply = (message: Message) => message.thread_ts !== undefined && message.thread_ts !== message.ts;
 /** Posted by this app: a report from the webhook, or one of the bot's own answers. */
 const isOurs = (message: Message, app: string) => Boolean(message.bot_id) && (message.app_id ?? message.bot_profile?.app_id) === app;
@@ -197,10 +211,18 @@ async function fire(url: string, token: string, text: string): Promise<void> {
 }
 
 /** Starts a run, once: the reaction is taken back only if Claude didn't start. */
-async function start(env: SlackDeps, run: Run, text: string): Promise<void> {
+async function start(env: SlackDeps, run: Run, text: string, limited = false): Promise<void> {
   const fix = run.kind === 'fix';
   const mark = fix ? FIXING : STARTED;
   if (!(await claim(env, run.item, mark))) return;
+  // Counted after the claim, so reports that arrive together can't all slip in under the limit.
+  // If Slack doesn't answer, nothing starts, and the owner's 🔁 still can.
+  if (limited && (await overLimit(env))) {
+    log('claude_daily_limit', { message: run.item });
+    await claim(env, run.item, LIMITED);
+    await release(env, run.item, mark);
+    return;
+  }
   try {
     const key = await newKey(env.SLACK_SIGNING_SECRET!, run);
     const [url, token] = fix ? [env.CLAUDE_FIX_URL!, env.CLAUDE_FIX_TOKEN!] : [env.CLAUDE_FIRE_URL!, env.CLAUDE_FIRE_TOKEN!];
@@ -225,6 +247,7 @@ async function onReaction(env: SlackDeps, event: Reaction, app: string): Promise
   if (retry && isReport(message, app)) {
     await release(env, ts, STARTED);
     await release(env, ts, ANSWERED);
+    await release(env, ts, LIMITED);
     await start(env, { kind: 'report', thread: ts, item: ts }, reportText(message));
     return;
   }
@@ -270,7 +293,8 @@ export async function takeEvent(request: Request, body: string, env: SlackDeps, 
     if (event.type === 'message') {
       const message = event as Message;
       if (message.channel === env.SLACK_CHANNEL_ID && message.ts && isReport(message, app)) {
-        work = start(env, { kind: 'report', thread: message.ts, item: message.ts }, reportText(message));
+        // People in the channel aren't limited, only what comes in from outside.
+        work = start(env, { kind: 'report', thread: message.ts, item: message.ts }, reportText(message), Boolean(message.bot_id));
       } else if (!isReply(message)) {
         // Without this, a wrong SLACK_CHANNEL_ID looks the same as a message nobody has to answer.
         log('slack_message_skipped', {

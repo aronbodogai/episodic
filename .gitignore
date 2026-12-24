@@ -57,3 +57,6 @@ coverage/
 
 # tools downloaded for checks
 .tools/
+
+# Local Worker runs started from the root
+.wrangler/

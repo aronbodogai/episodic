@@ -21,6 +21,8 @@
     // Public: the same key the app ships with (EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY).
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_gbNBFdX27JpX7onCG0ohiA_MN03Mg8k",
     "TVMAZE_BASE_URL": "https://api.tvmaze.com",
+    // Reports are only taken from the form on this site (src/human.ts).
+    "TURNSTILE_HOSTNAME": "app.episodic.aroncreates.com",
     // The Slack bot's fixes arrive here as pull requests (src/slack.ts).
     "REPOSITORY": "aronbodogai/episodic"
   },
@@ -32,7 +34,7 @@
   // /apple/revoke locally, add it here for that run. The same goes for the Slack bot's secrets,
   // which docs/SLACK_REPORTS.md lists: without them the bot is off.
   "secrets": {
-    "required": ["SLACK_WEBHOOK_URL", "TMDB_READ_TOKEN"]
+    "required": ["SLACK_WEBHOOK_URL", "TMDB_READ_TOKEN", "TURNSTILE_SECRET"]
   },
   "routes": [{ "pattern": "api.episodic.aroncreates.com", "custom_domain": true }],
   "workers_dev": false,

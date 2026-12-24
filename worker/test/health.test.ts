@@ -89,6 +89,8 @@ describe('GET /health on the API', () => {
       SLACK_WEBHOOK_URL: 'https://hooks.slack.test/services/T/B/hook-secret',
       TMDB_BASE_URL: 'https://api.themoviedb.org/3',
       TMDB_READ_TOKEN: 'tmdb-token',
+      TURNSTILE_SECRET: 'captcha-secret',
+      TURNSTILE_HOSTNAME: 'app.episodic.example',
       FEEDBACK_LIMITER: { limit: async () => ({ success: true }) },
       APPLE_CLIENT_ID: 'com.aroncreates.episodic',
       APPLE_TEAM_ID: '',
@@ -152,7 +154,7 @@ describe('GET /health on the API', () => {
     answerWith(healthy);
     const report = await body(await handle(get(), env({ SLACK_WEBHOOK_URL: '' })));
     assert.equal(report.status, 'down');
-    assert.equal(report.checks.secrets.error, '1 of 2 not set');
+    assert.equal(report.checks.secrets.error, '1 of 3 not set');
   });
 
   it('answers 503 when TMDB is unreachable', async () => {
