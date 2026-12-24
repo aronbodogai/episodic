@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import { slackMessage } from '../src/feedback.ts';
 import { handle, type Deps } from '../src/index.ts';
+import { DAILY_RUNS } from '../src/slack.ts';
 
 const APP = 'A1';
 const CHANNEL = 'C1';
@@ -24,6 +25,8 @@ let runs: { url: string; text: string }[];
 /** What Claude's API answers, and which Slack method fails once. */
 let claudeStatus: number;
 let slackFails: string | null;
+/** What else is in the channel's last 24 hours. */
+let earlier: { ts: string; reactions?: { name: string }[] }[];
 
 const env = {
   SLACK_BOT_TOKEN: 'xoxb-token',
@@ -63,6 +66,9 @@ async function fakeFetch(url: string, init: RequestInit): Promise<Response> {
     case 'chat.postMessage':
       messages.push({ ts: `1700000001.${String(messages.length).padStart(6, '0')}`, thread_ts: args.thread_ts, text: args.text, bot_id: 'B1', app_id: APP });
       return ok();
+    case 'conversations.history':
+      assert.ok(Math.abs(Date.now() / 1000 - 86_400 - Number(args.oldest)) < 5);
+      return ok({ messages: [...earlier, ...(reactions.has(`${REPORT} eyes`) ? [{ ts: REPORT, reactions: [{ name: 'eyes' }] }] : [])] });
     case 'conversations.replies':
       return ok({ messages: messages.filter((m) => m.ts === args.ts) });
   }
@@ -118,6 +124,7 @@ beforeEach(() => {
   runs = [];
   claudeStatus = 200;
   slackFails = null;
+  earlier = [];
   mock.method(globalThis, 'fetch', fakeFetch);
   mock.method(console, 'log', () => {});
 });
@@ -158,6 +165,32 @@ describe('POST /slack/events', () => {
     assert.equal(runs.length, 1);
     assert.match(runs[0].text, /Report K7Q2M9XDPA4T/);
     await react('repeat', REPORT);
+    assert.equal(runs.length, 2);
+  });
+
+  it('starts no more than the daily number of reports from the app, unless the owner asks', async () => {
+    const started = (count: number) => Array.from({ length: count }, (_, i) => ({ ts: `169999${i}`, reactions: [{ name: 'eyes' }] }));
+    earlier = started(DAILY_RUNS);
+    await say(fromApp('One too many'));
+    assert.equal(runs.length, 0);
+    assert.deepEqual([...reactions], [`${REPORT} hourglass_flowing_sand`]);
+    await react('repeat', REPORT);
+    assert.equal(runs.length, 1);
+    assert.deepEqual([...reactions], [`${REPORT} eyes`]);
+  });
+
+  it('counts only started reports, treats a full page as a flood, and does not limit people', async () => {
+    earlier = Array.from({ length: 998 }, (_, i) => ({ ts: `169999${i}` }));
+    await say(fromApp('Fine'));
+    assert.equal(runs.length, 0, '998 and this one fill the page');
+    reactions.clear();
+    earlier.length = 900;
+    await say(fromApp('Fine'));
+    assert.equal(runs.length, 1);
+    reactions.clear();
+    earlier.length = 0;
+    earlier.push(...Array.from({ length: 999 }, () => ({ ts: '1', reactions: [{ name: 'eyes' }] })));
+    await say(person('Typed'));
     assert.equal(runs.length, 2);
   });
 

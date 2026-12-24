@@ -1,6 +1,7 @@
 import { revokeWithCode, type AppleConfig } from './apple.ts';
 import { cachedHealth, configured, healthResponse, reachable, runChecks, supabase, tmdb } from './health.ts';
 import { LIMITS, newReportId, parseFeedback, slackMessage } from './feedback.ts';
+import { isHuman, type HumanDeps } from './human.ts';
 import { MAX_ANSWER, MAX_EVENT, takeAnswer, takeEvent, type SlackDeps } from './slack.ts';
 
 /**
@@ -10,7 +11,7 @@ import { MAX_ANSWER, MAX_EVENT, takeAnswer, takeEvent, type SlackDeps } from './
  *
  * Routes:
  *   GET  /config            remote config for the app
- *   POST /feedback          send a report, returns { id }
+ *   POST /feedback          send a report with a CAPTCHA token, returns { id }
  *   POST /apple/revoke      revoke Sign in with Apple, given { code } from a fresh sign-in
  *   POST /slack/events      what Slack tells the bot (see slack.ts)
  *   POST /slack/answer      what a Claude run found out
@@ -22,7 +23,7 @@ interface RateLimiter {
 }
 
 /** The parts of `Env` the handlers use, so tests can pass small fakes. */
-export interface Deps extends SlackDeps {
+export interface Deps extends SlackDeps, HumanDeps {
   /** A Slack incoming webhook. Anyone who has it can post to the channel, so it's a secret. */
   SLACK_WEBHOOK_URL: string;
   TMDB_BASE_URL: string;
@@ -104,6 +105,16 @@ async function createReport(request: Request, env: Deps): Promise<Response> {
   if (!parsed.ok) return json({ error: parsed.error }, 400);
   const input = parsed.value;
 
+  try {
+    if (!(await isHuman((raw as { token?: unknown }).token, ip, env))) {
+      log('report_refused');
+      return json({ error: 'The check that you are a person failed. Reload the page and try again.' }, 403);
+    }
+  } catch (error) {
+    log('captcha_failed', { reason: error instanceof Error ? error.message : 'unknown' });
+    return json({ error: "Couldn't check the report. Try again later." }, 502);
+  }
+
   const id = newReportId();
   let failure: number | string | null = null;
   try {
@@ -169,7 +180,11 @@ const fetchNow: typeof fetch = (input, init) => fetch(input, init);
 export const apiHealth = cachedHealth((env: Deps) =>
   runChecks(
     {
-      secrets: configured(true, { SLACK_WEBHOOK_URL: env.SLACK_WEBHOOK_URL, TMDB_READ_TOKEN: env.TMDB_READ_TOKEN }),
+      secrets: configured(true, {
+        SLACK_WEBHOOK_URL: env.SLACK_WEBHOOK_URL,
+        TMDB_READ_TOKEN: env.TMDB_READ_TOKEN,
+        TURNSTILE_SECRET: env.TURNSTILE_SECRET,
+      }),
       tmdb: tmdb(true, fetchNow, env.TMDB_BASE_URL, env.TMDB_READ_TOKEN),
       tvmaze: reachable(false, fetchNow, `${env.TVMAZE_BASE_URL}/shows/1`),
       supabase: supabase(false, fetchNow, env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),

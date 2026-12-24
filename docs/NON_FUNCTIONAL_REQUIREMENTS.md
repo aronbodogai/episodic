@@ -60,6 +60,7 @@ Draft for review, 2026-12-22. It adapts the requirements of the party game templ
 | NFR-SEC-5 | Secrets | Only in ignored files or in Cloudflare, Supabase and EAS secrets | Secret scan locally and in CI | Template | Met: `npm run check` scans the files, and every pull request does too; a scan of the full Git history on 2026-12-22 found none |
 | NFR-SEC-6 | Personal data | The privacy policy matches what the app does. No trackers in the phone apps. The free library never leaves the device unless its owner moves it | Compare the policy with the network traffic before each release | Template | Met on paper: the policy covers Android, Slack and Claude. Compare it with real traffic before a release |
 | NFR-SEC-7 | Spam limits | Every public endpoint that writes is limited per address: 5 reports, 5 Apple revocations and 30 schedule changes a minute | Worker tests | Template | Met in code |
+| NFR-SEC-12 | Protected report form | `POST /feedback` refuses a report without proof that it comes from the app or a person: a CAPTCHA (Turnstile) on the web and an equal check in the phone apps, verified by the Worker. No client can skip it by claiming to be another platform. Reports that start Claude are also capped per day, whatever address they come from | Send a report with no token, a wrong one and a used one: each gets a 403, and nothing reaches Slack | AnalyzeForever, adapted | Built 2026-12-24: Turnstile on the web form, which the phone apps open too, and at most 20 reports a day start Claude. Worker tests cover missing, wrong and used tokens. Not tried on a phone |
 | NFR-SEC-8 | Content security policy | The web app and website may only reach the hosts they need | Response headers | AnalyzeForever | Met: checked on the live sites |
 | NFR-SEC-9 | Outside text | Text from services, imports and people is never rendered as HTML | Search check in the quality gate | AnalyzeForever | Met: `code-rules.mjs` checks it |
 | NFR-SEC-10 | Vulnerable packages | No known high or critical vulnerability in code that ships to people or runs on a server; build-tool findings are reviewed monthly† | `npm audit` | New | Partly: the critical one is gone and the Workers and website report none. One high ships: `decode-uri-component` through `expo-router`, where a crafted link can freeze the tab of the person who opens it; the fix comes with Expo SDK 58. The rest are build tools (`plist`, `minimatch` and packages that use them) |
@@ -108,7 +109,7 @@ Draft for review, 2026-12-22. It adapts the requirements of the party game templ
 | NFR-OBS-5 | Crash reports | Crashes in released phone apps are visible to the owner, without personal data | Crash a test build | New | Partly: Apple and Google collect some; nothing of our own |
 | NFR-REP-1 | Report where it happens | "Report a problem" is also on show and movie pages, and carries the title, screen and app version | Send one and reproduce it from the report alone | AnalyzeForever | Built and live for the web app; the phone apps hide it until `EXPO_PUBLIC_API_URL` is set in EAS |
 | NFR-REP-2 | Reports are not lost | A report that cannot be sent stays on the device and can be sent again | Send while offline | AnalyzeForever | Met: the text is kept until it is sent, also after closing the form |
-| NFR-REP-6 | A person decides | Reports go to a private Slack channel, where a bot has Claude look into them; nothing changes the app without a reviewed pull request | Review access | AnalyzeForever | Partly: the bot is built and tested against a fake Slack, not set up yet. A fix starts only on the owner's ✅ and arrives as a pull request, but `main` has no branch protection, so that rule is an instruction to Claude, not a lock (`SLACK_REPORTS.md`) |
+| NFR-REP-6 | A person decides | Reports go to a private Slack channel, where a bot has Claude look into them; nothing changes the app without a reviewed pull request | Review access | AnalyzeForever | Partly: the bot is live and investigates reports; fixes are not set up. Since 2026-12-24 `main` only takes pull requests whose check passes, but no reviewer is required, so not merging its own work is an instruction to Claude, not a lock (`SLACK_REPORTS.md`) |
 
 ## Agent access (when the MCP server ships)
 
@@ -131,14 +132,14 @@ The MCP server is still a draft, [pull request 27](https://github.com/aronbodoga
 
 | ID | Requirement | Target | Check | Origin | Status |
 | --- | --- | --- | --- | --- | --- |
-| NFR-DONE-4 | One quality gate | `npm run check` runs everything at once in ≤ 3 minutes, locally and on every pull request | CI status on the pull request | Template | Built: about 15 s on the development computer, and CI runs it on pull requests. The CI workflow has not run yet |
+| NFR-DONE-4 | One quality gate | `npm run check` runs everything at once in ≤ 3 minutes, locally and on every pull request | CI status on the pull request | Template | Built: about 15 s on the development computer, and CI runs it on pull requests. |
 | NFR-DONE-1 | Credentials checked | A script reports missing values and secrets, never their contents | Script output | Template | Partly: the web build and `/health` report missing values; nothing covers EAS |
 | NFR-DONE-2 | Tried in the real app | Changes to screens are tried in the web app at phone and desktop width; native features on a real device | Note in the pull request | Template | New |
 | NFR-DONE-5 | Main flow tested | A browser test adds a show, marks an episode, exports, clears and imports | Test in the gate | Template | Gap: the local mocks exist, no automatic test |
 
 `npm run check` covers: typecheck, lint and tests of the app; typecheck and tests of the Workers; website tests; web build with a size report; the search checks; the licence list; and the secret scan.
 
-GitHub offers branch protection for this private repository only on a paid plan, so until then "merge only when the checks pass" is a habit, not a rule.
+GitHub enforces it: `main` only takes pull requests that are up to date and whose `check` job passes, also from the owner.
 
 ## Smoke test
 

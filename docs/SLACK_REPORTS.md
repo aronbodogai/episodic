@@ -37,6 +37,8 @@ The same Worker is also a bot (`worker/src/slack.ts`). Every new message in the 
 
 If a message has 👀 but no answer after a few hours, for example because the subscription's limit was reached, react to it with 🔁 to start over. A run can answer for two days. A fix that never answered may have opened its pull request already, so look on GitHub first; then react to the verdict with 🔁.
 
+At most 20 reports from the app start Claude in 24 hours. After that a report gets ⏳, and your 🔁 on it starts Claude anyway. Messages typed in the channel aren't limited.
+
 Replies in threads, edits and messages from other apps start nothing. The bot stores nothing: its reactions mark what was handled, and each run gets a signed key that is good for one answer.
 
 ## Set up the bot
@@ -108,4 +110,5 @@ If nothing happens, look at the Worker's logs: `claude_start_failed`, `slack_eve
 - Only the owner's ✅ on an answer the bot itself posted starts a fix.
 - Email addresses are removed before Claude gets a report.
 - What a run writes can't mention anyone or hide a link in Slack, and only a pull request in this repository is accepted as a fix.
-- **Nothing on GitHub stops a run from pushing to `main`, which would publish it.** The prompts forbid it, and Claude's runs push to `claude/…` branches unless told otherwise, but those are not locks. A real lock is a branch ruleset that requires a pull request, which GitHub offers for private repositories only on a paid plan. It works only if the connected GitHub account can't bypass it.
+- `main` is protected: GitHub refuses a direct push, so a run can't publish that way. No reviewer is required, so a run that may use the owner's GitHub account could still merge its own pull request once the check passes. The prompts forbid it, but that is not a lock.
+- A report from the app only arrives with a CAPTCHA token that the Worker has checked with Cloudflare, at most 5 a minute per address, and at most 20 a day start Claude (NFR-SEC-12).

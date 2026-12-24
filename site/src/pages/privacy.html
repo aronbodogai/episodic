@@ -5,7 +5,7 @@ description: What data Episodic and this website handle, where it goes, how long
 <div class="page">
   <article class="wrap prose">
     <h1>Privacy policy</h1>
-    <p class="updated">Last updated: 23 December 2026</p>
+    <p class="updated">Last updated: 24 December 2026</p>
     <p class="intro">Episodic is an app for iPhone, iPad and Android that keeps track of the shows and movies you watch. It also runs in your browser at <a href="https://app.episodic.aroncreates.com">app.episodic.aroncreates.com</a>. This policy explains what data the app, its web version and this website handle, where it goes and what you can do about it.</p>
 
     <section class="summary" aria-labelledby="short">
@@ -45,7 +45,7 @@ description: What data Episodic and this website handle, where it goes, how long
 
     <h3 id="feedback">Feedback you send</h3>
     <p>When you report a bug or suggest a feature in the app, we receive what's on the form: your message and, if you add them, an email address for a reply, and diagnostics (app version, system version, device model and your region setting). If you start from a show or movie, the report also names it; you can remove that before sending. If you're signed in, the email field starts with your account's address, and you can change or clear it. Your library is never included.</p>
-    <p>Reports are posted to a private Slack channel that only we can access. We use Claude, an AI system by Anthropic, to help look into them. It gets the report without your email address, and a person decides what happens next. To limit abuse, our server counts reports per IP address for one minute. We use reports to fix problems, improve Episodic and reply to you. We keep a report while it's useful for that, and if you ask, we delete it.</p>
+    <p>Reports are posted to a private Slack channel that only we can access. We use Claude, an AI system by Anthropic, to help look into them. It gets the report without your email address, and a person decides what happens next. To limit abuse, our server counts reports per IP address for one minute, and the form uses Cloudflare Turnstile to check that a person is sending it. When the form opens, Turnstile gets your IP address and technical details about your browser and device, and Cloudflare uses them to tell people from bots. In the phone and tablet apps the form opens as a page of the web version, with the diagnostics filled in. We use reports to fix problems, improve Episodic and reply to you. We keep a report while it's useful for that, and if you ask, we delete it.</p>
 
     <h3 id="accounts">Accounts (optional)</h3>
     <p>You don't need an account to use Episodic. When the welcome or sign-in screen is open, the app asks our account provider, Supabase, which sign-in options are available, so Supabase receives your IP address.</p>
@@ -101,7 +101,7 @@ description: What data Episodic and this website handle, where it goes, how long
         </thead>
         <tbody>
           <tr><th scope="row">Supabase</th><td>Accounts, account emails and cloud sync</td><td>Frankfurt, Germany</td></tr>
-          <tr><th scope="row">Cloudflare</th><td>The app's server, this website, the web version and its reminders, and visit statistics for both websites</td><td>Worldwide network</td></tr>
+          <tr><th scope="row">Cloudflare</th><td>The app's server, this website, the web version and its reminders, the check for bots on the feedback form, and visit statistics for both websites</td><td>Worldwide network</td></tr>
           <tr><th scope="row">Slack</th><td>Receiving and storing feedback reports</td><td>United States</td></tr>
           <tr><th scope="row">Anthropic</th><td>Looking into feedback reports with AI (Claude), without email addresses</td><td>United States</td></tr>
           <tr><th scope="row">Resend</th><td>Delivering account emails, such as sign-up codes and password resets</td><td>United States, sent from Ireland</td></tr>

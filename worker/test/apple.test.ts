@@ -26,6 +26,8 @@ function fakeEnv(overrides: { allow?: boolean; privateKey?: string | null } = {}
     SLACK_WEBHOOK_URL: 'https://slack.test/hook',
     TMDB_BASE_URL: 'https://api.themoviedb.org/3',
     TMDB_READ_TOKEN: 'tmdb-token',
+    TURNSTILE_SECRET: 'captcha-secret',
+    TURNSTILE_HOSTNAME: 'app.episodic.example',
     FEEDBACK_LIMITER: { limit: async () => ({ success: true }) },
     APPLE_CLIENT_ID: 'com.aroncreates.episodic',
     APPLE_TEAM_ID: 'TEAM123456',

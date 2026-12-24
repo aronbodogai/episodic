@@ -10,8 +10,9 @@ import { directLink, wantedProperties } from '@/core/watch-links';
 import { usePlex } from '@/hooks/use-plex';
 import { useTheme } from '@/hooks/use-theme';
 import { PLEX_ENABLED } from '@/services/config';
-import { feedbackAvailable } from '@/services/feedback';
+import { feedbackAvailable, openReportForm } from '@/services/feedback';
 import { ensureNotificationPermission, reminderSupport } from '@/services/reminders';
+import { useAppState } from '@/state/app-state';
 import { backdropUrl, logoUrl } from '@/tmdb/images';
 import type { TmdbRegionProviders } from '@/tmdb/types';
 import { wikidata } from '@/wikidata/client';
@@ -51,11 +52,12 @@ export function TitleHeader({
 
 /** Opens the feedback form with the show or movie filled in. */
 export function ReportRow({ type, tmdbId, name }: { type: MediaType; tmdbId: number; name: string }) {
+  const { settings } = useAppState();
   if (!feedbackAvailable()) return null;
   const about = `${name || 'Untitled'} (${type}/${tmdbId})`;
   return (
     <Group>
-      <Row title="Report a problem" onPress={() => router.push({ pathname: '/feedback', params: { about } })} chevron />
+      <Row title="Report a problem" onPress={() => openReportForm(settings.region, about)} chevron />
     </Group>
   );
 }

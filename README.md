@@ -207,11 +207,13 @@ cd worker
 npm ci
 npx wrangler secret put SLACK_WEBHOOK_URL
 npx wrangler secret put TMDB_READ_TOKEN
+npx wrangler secret put TURNSTILE_SECRET
 npm run deploy
 ```
 
 - `docs/SLACK_REPORTS.md` says how to make the Slack webhook, and what a report looks like there. The channel is the only place reports are kept: the Worker stores nothing.
 - The same page sets up the bot that has Claude investigate each report and, on your ✅, open a pull request with a fix. Without its secrets it is off.
+- Reports need a CAPTCHA token. `TURNSTILE_SECRET` is the secret key of the Turnstile widget "Episodic feedback form" in the Cloudflare dashboard; its public site key is in `src/components/human-check.web.tsx`. The phone apps open the web app's form in a browser sheet, so there is one form to protect.
 - The Worker's address is https://api.episodic.aroncreates.com. The first deploy creates it, with its certificate.
 - Put that address in `EXPO_PUBLIC_API_URL`: in `.env`, in the build variables of `episodic-web` and in EAS. Until then the app hides feedback. Setting it also turns on Sign in with Apple and makes the app use the Worker's TMDB token, so check `/health` first.
 - Sign in with Apple needs this Worker too, with its own key (see Accounts → Apple).
@@ -449,7 +451,7 @@ node scripts/mock-supabase.mjs
 node scripts/start-web-e2e.mjs
 ```
 
-Then open http://localhost:8081. If 8081 is taken, pass another port, for example `node scripts/start-web-e2e.mjs 8082`. `worker/.dev.vars` (gitignored) holds the local test values: `SLACK_WEBHOOK_URL=http://localhost:9999/hook`, and `TMDB_READ_TOKEN`. To see what reached the fake Slack:
+Then open http://localhost:8081. If 8081 is taken, pass another port, for example `node scripts/start-web-e2e.mjs 8082`. `worker/.dev.vars` (gitignored) holds the local test values: `SLACK_WEBHOOK_URL=http://localhost:9999/hook`, `TMDB_READ_TOKEN`, and `TURNSTILE_SECRET=1x0000000000000000000000000000000AA`, Cloudflare's public test secret. An app built for a local Worker uses the matching test widget. To see what reached the fake Slack:
 
 ```bash
 curl http://localhost:9999/_messages
