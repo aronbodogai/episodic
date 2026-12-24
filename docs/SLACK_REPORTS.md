@@ -19,7 +19,7 @@
 
 | Part | Content |
 |---|---|
-| `text` | `[Bug] First line of the report (K7Q2M9XDPA4T)`, for notifications |
+| `text` | `[Bug] First line of the report (K7Q2M9XDPA4T)`, for notifications. The bot recognizes a report from the app by it |
 | First block (`header`) | `[Bug]` or `[Idea]` and the first line |
 | Middle blocks (`section`) | The whole report. One longer than 2,900 characters is split over two blocks |
 | Last block (`section`) | One fact per line, each only if it was sent: `Report <id>`, `About: Severance (tv/95396)`, `App … · <system> · <device> · Region …`, `Reply to: <email>` |
@@ -100,7 +100,7 @@ The order matters: Slack checks the Worker's address when you enter it, which ne
 
 To stop the bot, delete the first task's token. Runs count against the Claude subscription, at most 30 an hour for each task. The two `worker/claude-*.md` files are master copies: after changing one, paste it into its task again.
 
-If nothing happens, look at the Worker's logs: `claude_start_failed`, `slack_event_failed` and `slack_answer_failed` give the reason.
+If nothing happens, look at the Worker's logs: `claude_start_failed`, `slack_event_failed` and `slack_answer_failed` give the reason. `slack_message_skipped` with `other channel` means that `SLACK_CHANNEL_ID` is not this channel's ID.
 
 ## What keeps it safe
 

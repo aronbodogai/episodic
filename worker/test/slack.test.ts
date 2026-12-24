@@ -152,6 +152,15 @@ describe('POST /slack/events', () => {
     assert.ok(reactions.has(`${REPORT} eyes`));
   });
 
+  it('knows a report from the app when Slack does not name the app that posted it', async () => {
+    const { bot_profile: _, ...report } = fromApp('Season 3 shows 0/8 & <more>');
+    await say({ ...report, subtype: 'bot_message' });
+    assert.equal(runs.length, 1);
+    assert.match(runs[0].text, /Report K7Q2M9XDPA4T/);
+    await react('repeat', REPORT);
+    assert.equal(runs.length, 2);
+  });
+
   it('takes messages from people, and leaves edits, replies, other apps and channels alone', async () => {
     const message = { type: 'message', channel: CHANNEL, ts: REPORT, text: 'hi' };
     for (const other of [
