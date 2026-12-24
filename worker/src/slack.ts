@@ -163,10 +163,17 @@ const isReply = (message: Message) => message.thread_ts !== undefined && message
 /** Posted by this app: a report from the webhook, or one of the bot's own answers. */
 const isOurs = (message: Message, app: string) => Boolean(message.bot_id) && (message.app_id ?? message.bot_profile?.app_id) === app;
 
-/** A report from the app or a message typed by a person. Other apps, edits, joins and replies are not. */
+/** How `slackMessage` in feedback.ts ends its text: "[Bug] First line (K7Q2M9XDPA4T)". */
+const FROM_THE_APP = /^\[(?:Bug|Idea)\] .*\([2-9A-HJKMNP-TV-Z]{12}\)$/;
+
+/**
+ * A report from the app or a message typed by a person. Other apps, edits, joins and replies are not.
+ * Slack doesn't promise to name the app that a webhook's message comes from, so those are known by
+ * their text. Copying it gains nothing: anyone in the channel can type a report anyway.
+ */
 function isReport(message: Message, app: string): boolean {
   if (isReply(message)) return false;
-  if (message.bot_id) return isOurs(message, app);
+  if (message.bot_id) return isOurs(message, app) || FROM_THE_APP.test(message.text ?? '');
   return message.subtype === undefined || message.subtype === 'file_share';
 }
 
@@ -264,6 +271,13 @@ export async function takeEvent(request: Request, body: string, env: SlackDeps, 
       const message = event as Message;
       if (message.channel === env.SLACK_CHANNEL_ID && message.ts && isReport(message, app)) {
         work = start(env, { kind: 'report', thread: message.ts, item: message.ts }, reportText(message));
+      } else if (!isReply(message)) {
+        // Without this, a wrong SLACK_CHANNEL_ID looks the same as a message nobody has to answer.
+        log('slack_message_skipped', {
+          reason: message.channel === env.SLACK_CHANNEL_ID ? 'not a report' : 'other channel',
+          subtype: message.subtype,
+          bot: Boolean(message.bot_id),
+        });
       }
     } else if (event.type === 'reaction_added' && (event as Reaction).item?.channel === env.SLACK_CHANNEL_ID) {
       work = onReaction(env, event as Reaction, app);
